@@ -1,0 +1,421 @@
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import type { JournalEntry } from '@/types/journal';
+
+// Polyfill window.crypto and localStorage in Node/Vitest environment
+const memoryStorage = new Map<string, string>();
+const localStorageMock = {
+  getItem: (key: string) => memoryStorage.get(key) ?? null,
+  setItem: (key: string, value: string) => {
+    memoryStorage.set(key, value);
+  },
+  removeItem: (key: string) => {
+    memoryStorage.delete(key);
+  },
+  clear: () => {
+    memoryStorage.clear();
+  },
+};
+
+if (typeof window === 'undefined') {
+  (globalThis as unknown as { window: Record<string, unknown> }).window = {
+    crypto: globalThis.crypto,
+    localStorage: localStorageMock,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  };
+}
+if (typeof localStorage === 'undefined') {
+  (globalThis as unknown as { localStorage: typeof localStorageMock }).localStorage = localStorageMock;
+}
+
+// In-memory Firestore mock
+const firestoreStore = new Map<string, Record<string, unknown>>();
+const recordedSetDocs: Array<{ path: string; data: Record<string, unknown> }> = [];
+const recordedUpdateDocs: Array<{ path: string; data: Record<string, unknown> }> = [];
+
+vi.mock('@/lib/firebase', () => ({
+  db: { __mockDb: true },
+  auth: { currentUser: { uid: 'user-a' } },
+}));
+
+vi.mock('firebase/firestore', () => ({
+  collection: (_db: unknown, ...segments: string[]) => ({
+    __type: 'collection',
+    path: segments.join('/'),
+  }),
+  doc: (_db: unknown, ...segments: string[]) => ({
+    __type: 'doc',
+    path: segments.join('/'),
+    id: segments[segments.length - 1],
+  }),
+  setDoc: async (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+    const existing = opts?.merge ? firestoreStore.get(ref.path) ?? {} : {};
+    const merged = { ...existing, ...data };
+    firestoreStore.set(ref.path, merged);
+    recordedSetDocs.push({ path: ref.path, data: { ...data } });
+  },
+  getDoc: async (ref: { path: string }) => {
+    const data = firestoreStore.get(ref.path);
+    return {
+      exists: () => Boolean(data),
+      data: () => data,
+      id: ref.path.split('/').pop(),
+    };
+  },
+  getDocs: async (ref: { path: string }) => {
+    const prefix = `${ref.path}/`;
+    const docs: Array<{ id: string; data: () => Record<string, unknown> }> = [];
+    for (const [key, val] of firestoreStore.entries()) {
+      if (key.startsWith(prefix) && !key.slice(prefix.length).includes('/')) {
+        docs.push({
+          id: key.slice(prefix.length),
+          data: () => val,
+        });
+      }
+    }
+    return {
+      empty: docs.length === 0,
+      docs,
+    };
+  },
+  updateDoc: async (ref: { path: string }, data: Record<string, unknown>) => {
+    const existing = firestoreStore.get(ref.path) ?? {};
+    firestoreStore.set(ref.path, { ...existing, ...data });
+    recordedUpdateDocs.push({ path: ref.path, data: { ...data } });
+  },
+  deleteDoc: async (ref: { path: string }) => {
+    firestoreStore.delete(ref.path);
+  },
+  onSnapshot: vi.fn(),
+  query: vi.fn((ref) => ref),
+  orderBy: vi.fn(),
+}));
+
+import {
+  clearEncryptionKey,
+  decryptEntryDocument,
+  encryptString,
+  getUserEncryptionMetadata,
+  hasEncryptionKey,
+  recoverWithRecoveryKey,
+  saveJournalEntry,
+  setupUserPassphrase,
+  unlockUserPassphrase,
+  updateEntryMessages,
+} from '@/lib/journal-service';
+import { decryptText, EncryptedPayload, encryptText, PBKDF2_ITERATIONS } from '@/lib/crypto';
+import { migrateEntryDataV1ToV2 } from '@/lib/legacy-migration';
+
+function makeEntry(userId: string, id: string): JournalEntry {
+  return {
+    id,
+    userId,
+    title: 'Private Reflection Title',
+    initialThought: 'Deeply personal initial thought that must stay zero-knowledge.',
+    summary: 'Sensitive AI summary of my day.',
+    mood: 'thoughtful',
+    tags: ['therapy', 'family', 'private'],
+    location: 'San Francisco, CA',
+    messages: [
+      {
+        id: 'm1',
+        role: 'user',
+        content: 'Confidential message content.',
+        timestamp: 1700000000000,
+        mode: 'reflect',
+      },
+    ],
+    createdAt: 1700000000000,
+    updatedAt: 1700000005000,
+    isFinalized: true,
+  };
+}
+
+describe('Zero-Knowledge Passphrase Encryption Suite', () => {
+  beforeEach(() => {
+    clearEncryptionKey();
+    firestoreStore.clear();
+    recordedSetDocs.length = 0;
+    recordedUpdateDocs.length = 0;
+    memoryStorage.clear();
+  });
+
+  it('fails closed when saving or updating without an unlocked encryption key', async () => {
+    const entry = makeEntry('userA', 'entry-locked-1');
+
+    await expect(saveJournalEntry('userA', entry)).rejects.toThrow(/ENCRYPTION_KEY_LOCKED/);
+    expect(recordedSetDocs.length).toBe(0);
+    expect(memoryStorage.size).toBe(0);
+
+    await expect(
+      updateEntryMessages('userA', 'entry-locked-1', entry.messages, 'Secret summary')
+    ).rejects.toThrow(/ENCRYPTION_KEY_LOCKED/);
+    expect(recordedUpdateDocs.length).toBe(0);
+  });
+
+  it('fails closed in encryptString and saveJournalEntry when Web Crypto throws', async () => {
+    await setupUserPassphrase('userA', 'StrongPassphraseA!2026');
+    const origEncrypt = window.crypto.subtle.encrypt.bind(window.crypto.subtle);
+    const spy = vi
+      .spyOn(window.crypto.subtle, 'encrypt')
+      .mockRejectedValueOnce(new Error('Simulated WebCrypto failure'));
+
+    try {
+      await expect(encryptString('Sensitive text', 'userA')).rejects.toThrow(
+        /Simulated WebCrypto failure/
+      );
+    } finally {
+      spy.mockRestore();
+      window.crypto.subtle.encrypt = origEncrypt;
+    }
+
+    const spy2 = vi
+      .spyOn(window.crypto.subtle, 'encrypt')
+      .mockRejectedValue(new Error('Hardware crypto unavailable'));
+
+    const writesBefore = recordedSetDocs.length;
+    try {
+      await expect(saveJournalEntry('userA', makeEntry('userA', 'entry-fail-closed'))).rejects.toThrow(
+        /Hardware crypto unavailable/
+      );
+      expect(recordedSetDocs.length).toBe(writesBefore);
+    } finally {
+      spy2.mockRestore();
+    }
+  });
+
+  it('encrypts title, initialThought, location, summary, tags, and messages as v2-aes-gcm and fails deterministic key verification check', async () => {
+    const userA = 'user-alice-zk';
+    const userB = 'user-bob-zk';
+
+    // Setup User A
+    const setupA = await setupUserPassphrase(userA, 'AliceZeroKnowledgePass!2026');
+    expect(setupA.recoveryKey).toMatch(/^WF-/);
+    expect(hasEncryptionKey(userA)).toBe(true);
+    expect(hasEncryptionKey(userB)).toBe(false);
+
+    // Ensure metadata stores random salt & 600,000 iterations, never plaintext passphrase
+    const metaA = await getUserEncryptionMetadata(userA);
+    expect(metaA).not.toBeNull();
+    expect(metaA!.iterations).toBeGreaterThanOrEqual(600_000);
+    expect(metaA!.iterations).toBe(PBKDF2_ITERATIONS);
+    expect(JSON.stringify(metaA)).not.toContain('AliceZeroKnowledgePass!2026');
+
+    const entryA = makeEntry(userA, 'entry-a-1');
+    await saveJournalEntry(userA, entryA);
+    const writeA = recordedSetDocs.find((w) => w.path === `users/${userA}/entries/entry-a-1`);
+    expect(writeA).toBeDefined();
+
+    // Assert every sensitive field is stored as ENC: v2-aes-gcm ciphertext
+    for (const field of ['title', 'initialThought', 'location', 'summary', 'tags'] as const) {
+      const val = writeA!.data[field];
+      expect(typeof val).toBe('string');
+      expect((val as string).startsWith('ENC:')).toBe(true);
+      const parsed = JSON.parse((val as string).slice(4)) as EncryptedPayload;
+      expect(parsed.version).toBe('v2-aes-gcm');
+    }
+    const msgsA = writeA!.data.messages as Array<{ content: string }>;
+    expect(msgsA[0].content.startsWith('ENC:')).toBe(true);
+    expect((JSON.parse(msgsA[0].content.slice(4)) as EncryptedPayload).version).toBe('v2-aes-gcm');
+
+    // Verify round-trip decryption for User A
+    const decryptedA = await decryptEntryDocument('entry-a-1', writeA!.data, userA);
+    expect(decryptedA.title).toBe(entryA.title);
+    expect(decryptedA.initialThought).toBe(entryA.initialThought);
+    expect(decryptedA.location).toBe(entryA.location);
+    expect(decryptedA.summary).toBe(entryA.summary);
+    expect(decryptedA.tags).toEqual(entryA.tags);
+    expect(decryptedA.messages[0].content).toBe(entryA.messages[0].content);
+
+    // Verify updateEntryMessages also encrypts summary and messages
+    await updateEntryMessages(userA, 'entry-a-1', entryA.messages, 'Updated encrypted summary');
+    const updateA = recordedUpdateDocs[recordedUpdateDocs.length - 1];
+    expect(typeof updateA.data.summary).toBe('string');
+    expect((updateA.data.summary as string).startsWith('ENC:')).toBe(true);
+
+    // Sign out User A -> must clear key
+    clearEncryptionKey();
+    expect(hasEncryptionKey(userA)).toBe(false);
+    await expect(saveJournalEntry(userA, entryA)).rejects.toThrow(/ENCRYPTION_KEY_LOCKED/);
+
+    // Setup User B -> must not reuse User A's key
+    await setupUserPassphrase(userB, 'BobCompletelyDifferentPass!2026');
+    expect(hasEncryptionKey(userA)).toBe(false);
+    expect(hasEncryptionKey(userB)).toBe(true);
+
+    // Saving for User A while User B is active must fail closed
+    await expect(saveJournalEntry(userA, entryA)).rejects.toThrow(/ENCRYPTION_KEY_LOCKED/);
+
+    const entryB = makeEntry(userB, 'entry-b-1');
+    await saveJournalEntry(userB, entryB);
+    const writeB = recordedSetDocs.find((w) => w.path === `users/${userB}/entries/entry-b-1`);
+    expect(writeB).toBeDefined();
+
+    // Exact verification check from acceptance criteria:
+    // Deterministic key derived from userA + STATIC_APP_SECRET must NOT decrypt User A or User B
+    const enc = new TextEncoder();
+    const saltBuf = await crypto.subtle.digest(
+      'SHA-256',
+      enc.encode(userA + 'ai-studio-journal-secure-salt-v1')
+    );
+    const km = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(userA),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    const keyA = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: new Uint8Array(saltBuf), iterations: 100000, hash: 'SHA-256' },
+      km,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['decrypt']
+    );
+
+    const payloadA = JSON.parse((writeA!.data.initialThought as string).slice(4)) as EncryptedPayload;
+    const payloadB = JSON.parse((writeB!.data.initialThought as string).slice(4)) as EncryptedPayload;
+
+    await expect(decryptText(payloadA.ciphertext, payloadA.iv, keyA)).rejects.toThrow();
+    await expect(decryptText(payloadB.ciphertext, payloadB.iv, keyA)).rejects.toThrow();
+
+    expect((writeA!.data.summary as string).startsWith('ENC:')).toBe(true);
+    expect(typeof writeA!.data.tags).toBe('string');
+    expect((writeA!.data.tags as string).startsWith('ENC:')).toBe(true);
+  });
+
+  it('supports returning session unlock, wrong passphrase rejection, and recovery key unlock', async () => {
+    const userId = 'user-recover-test';
+    const passphrase = 'MyReturningPassphrase#99';
+    const { recoveryKey } = await setupUserPassphrase(userId, passphrase);
+
+    const entry = makeEntry(userId, 'entry-r-1');
+    await saveJournalEntry(userId, entry);
+    const stored = firestoreStore.get(`users/${userId}/entries/entry-r-1`)!;
+
+    // Simulate sign-out / fresh browser session
+    clearEncryptionKey();
+    expect(hasEncryptionKey(userId)).toBe(false);
+
+    // Wrong passphrase must reject and keep vault locked
+    await expect(unlockUserPassphrase(userId, 'WrongPassphrase!')).rejects.toThrow(
+      /INVALID_PASSPHRASE/
+    );
+    expect(hasEncryptionKey(userId)).toBe(false);
+
+    // Correct passphrase unlocks and decrypts
+    await unlockUserPassphrase(userId, passphrase);
+    expect(hasEncryptionKey(userId)).toBe(true);
+    const dec1 = await decryptEntryDocument('entry-r-1', stored, userId);
+    expect(dec1.initialThought).toBe(entry.initialThought);
+
+    // Simulate forgetting passphrase -> recover with recovery key
+    clearEncryptionKey();
+    await expect(recoverWithRecoveryKey(userId, 'WF-0000-0000-0000-0000-0000-0000-0000-0000')).rejects.toThrow(
+      /INVALID_RECOVERY_KEY/
+    );
+    await recoverWithRecoveryKey(userId, recoveryKey);
+    expect(hasEncryptionKey(userId)).toBe(true);
+    const dec2 = await decryptEntryDocument('entry-r-1', stored, userId);
+    expect(dec2.summary).toBe(entry.summary);
+    expect(dec2.tags).toEqual(entry.tags);
+  });
+
+  it('migrates legacy v1-aes-gcm entries and plaintext summary/tags once to v2-aes-gcm', async () => {
+    const userId = 'user-legacy-v1';
+
+    // Craft a legacy v1 entry encrypted with the old deterministic key
+    const enc = new TextEncoder();
+    const saltBuf = await crypto.subtle.digest(
+      'SHA-256',
+      enc.encode(userId + 'ai-studio-journal-secure-salt-v1')
+    );
+    const km = await crypto.subtle.importKey(
+      'raw',
+      enc.encode(userId),
+      { name: 'PBKDF2' },
+      false,
+      ['deriveKey']
+    );
+    const legacyEncKey = await crypto.subtle.deriveKey(
+      { name: 'PBKDF2', salt: new Uint8Array(saltBuf), iterations: 100000, hash: 'SHA-256' },
+      km,
+      { name: 'AES-GCM', length: 256 },
+      false,
+      ['encrypt', 'decrypt']
+    );
+
+    const encV1 = async (text: string) => {
+      const payload = await encryptText(text, legacyEncKey);
+      return `ENC:${JSON.stringify({ ...payload, version: 'v1-aes-gcm' })}`;
+    };
+
+    const legacyDoc: Record<string, unknown> = {
+      id: 'legacy-1',
+      userId,
+      title: await encV1('Old V1 Title'),
+      initialThought: await encV1('Old V1 Thought'),
+      location: await encV1('Seattle, WA'),
+      summary: 'Old plaintext summary',
+      tags: ['old-tag-1', 'old-tag-2'],
+      messages: [
+        {
+          id: 'm1',
+          role: 'user',
+          content: await encV1('Old V1 message'),
+          timestamp: 1700000000000,
+        },
+      ],
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+    };
+    firestoreStore.set(`users/${userId}/entries/legacy-1`, legacyDoc);
+
+    // First-time passphrase setup triggers one-time v1-to-v2 migration
+    const { migratedCount } = await setupUserPassphrase(userId, 'NewZeroKnowledgePass!2026');
+    expect(migratedCount).toBe(1);
+
+    const migratedDoc = firestoreStore.get(`users/${userId}/entries/legacy-1`)!;
+    expect((migratedDoc.title as string).startsWith('ENC:')).toBe(true);
+    expect((JSON.parse((migratedDoc.title as string).slice(4)) as EncryptedPayload).version).toBe('v2-aes-gcm');
+    expect((migratedDoc.summary as string).startsWith('ENC:')).toBe(true);
+    expect(typeof migratedDoc.tags).toBe('string');
+    expect((migratedDoc.tags as string).startsWith('ENC:')).toBe(true);
+
+    // Decrypting with new v2 key succeeds and preserves all original plaintext
+    const decrypted = await decryptEntryDocument('legacy-1', migratedDoc, userId);
+    expect(decrypted.title).toBe('Old V1 Title');
+    expect(decrypted.initialThought).toBe('Old V1 Thought');
+    expect(decrypted.location).toBe('Seattle, WA');
+    expect(decrypted.summary).toBe('Old plaintext summary');
+    expect(decrypted.tags).toEqual(['old-tag-1', 'old-tag-2']);
+    expect(decrypted.messages[0].content).toBe('Old V1 message');
+
+    // Old deterministic v1 key can no longer decrypt the migrated entry
+    const migratedThoughtPayload = JSON.parse(
+      (migratedDoc.initialThought as string).slice(4)
+    ) as EncryptedPayload;
+    await expect(
+      decryptText(migratedThoughtPayload.ciphertext, migratedThoughtPayload.iv, legacyEncKey)
+    ).rejects.toThrow();
+
+    // Running migration a second time is a no-op
+    const secondRun = await migrateEntryDataV1ToV2(userId, migratedDoc, legacyEncKey);
+    expect(secondRun.migrated).toBe(false);
+  });
+
+  it('keeps guest mode local-only without interfering with authenticated zero-knowledge isolation', async () => {
+    const guestId = 'guest_abc123';
+    const guestEntry = makeEntry(guestId, 'guest-entry-1');
+
+    // Guest save succeeds locally without any authenticated encryption key
+    await saveJournalEntry(guestId, guestEntry);
+    expect(recordedSetDocs.length).toBe(0);
+    expect(memoryStorage.get(`reflect_entries_${guestId}`)).toBeDefined();
+
+    // Authenticated user still fails closed until unlocked
+    await expect(saveJournalEntry('real-user-1', makeEntry('real-user-1', 'e1'))).rejects.toThrow(
+      /ENCRYPTION_KEY_LOCKED/
+    );
+  });
+});

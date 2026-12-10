@@ -6,6 +6,8 @@ import dynamic from 'next/dynamic';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LandingPage } from '@/components/LandingPage';
 import { Dashboard } from '@/components/Dashboard';
+import { PassphraseGate } from '@/components/PassphraseGate';
+import { hasEncryptionKey } from '@/lib/journal-service';
 import { Sparkles } from 'lucide-react';
 
 const PWAProvider = dynamic(
@@ -14,8 +16,9 @@ const PWAProvider = dynamic(
 );
 
 function AppContent() {
-  const { user, loading } = useAuth();
+  const { user, loading, signOutUser } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [unlockedUid, setUnlockedUid] = useState<string | null>(null);
 
   // Default sidebar to open on desktop viewports (>= 768px)
   useEffect(() => {
@@ -24,6 +27,18 @@ function AppContent() {
       setSidebarOpen(true);
     }
   }, []);
+
+  // Reset unlocked UI state whenever user signs out or changes account
+  useEffect(() => {
+    if (!user || user.isAnonymous || user.uid.startsWith('guest_')) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setUnlockedUid(null);
+      return;
+    }
+    if (unlockedUid && unlockedUid !== user.uid) {
+      setUnlockedUid(null);
+    }
+  }, [user, unlockedUid]);
 
   // Loading state during auth check
   if (loading) {
@@ -44,7 +59,23 @@ function AppContent() {
     return <LandingPage />;
   }
 
-  // Authenticated user experience
+  const isGuest = Boolean(user.isAnonymous || user.uid.startsWith('guest_'));
+  const isVaultUnlocked = isGuest || (unlockedUid === user.uid && hasEncryptionKey(user.uid));
+
+  if (!isVaultUnlocked) {
+    return (
+      <PassphraseGate
+        user={user}
+        onUnlocked={() => setUnlockedUid(user.uid)}
+        onSignOut={async () => {
+          setUnlockedUid(null);
+          await signOutUser();
+        }}
+      />
+    );
+  }
+
+  // Authenticated & unlocked (or Guest) user experience
   return (
     <div className="h-screen flex flex-col bg-[#fafafa] text-zinc-900 selection:bg-zinc-200 selection:text-zinc-900 overflow-hidden">
       <Dashboard

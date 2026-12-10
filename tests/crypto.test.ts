@@ -1,12 +1,20 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import {
   bufferToBase64,
   base64ToUint8Array,
   generateRandomBytes,
+  generateRecoveryKey,
+  normalizeRecoveryKey,
   deriveKeyFromPassphrase,
+  createKeyVerifier,
+  verifyKeyWithVerifier,
   encryptText,
   decryptText,
+  PBKDF2_ITERATIONS,
+  SALT_BYTE_LENGTH,
 } from '../lib/crypto.ts';
 
 // Polyfill window.crypto in node test environment if needed
@@ -64,5 +72,55 @@ describe('Web Crypto Test Suite', () => {
       },
       /operation failed|OperationError/i
     );
+  });
+
+  it('uses >= 600,000 PBKDF2-SHA256 iterations, non-extractable CryptoKey, and v2-aes-gcm envelopes', async () => {
+    assert.ok(PBKDF2_ITERATIONS >= 600_000, 'PBKDF2 iterations must be at least 600,000');
+    assert.equal(SALT_BYTE_LENGTH, 16, 'Per-user salt must be 128 bits (16 bytes)');
+
+    const salt = generateRandomBytes(SALT_BYTE_LENGTH);
+    const key = await deriveKeyFromPassphrase('ZeroKnowledgePassphrase!2026', salt);
+    assert.equal(key.extractable, false, 'Derived CryptoKey must be non-extractable');
+
+    const payload = await encryptText('Private reflection', key);
+    assert.equal(payload.version, 'v2-aes-gcm', 'New ciphertexts must use v2-aes-gcm version');
+
+    // Rejects short salts
+    await assert.rejects(
+      async () => deriveKeyFromPassphrase('ValidPassphrase123', new Uint8Array(8)),
+      /Salt must be at least/
+    );
+  });
+
+  it('verifies derived keys with key verifier and generates unique recovery keys', async () => {
+    const salt = generateRandomBytes(SALT_BYTE_LENGTH);
+    const rightKey = await deriveKeyFromPassphrase('CorrectHorseBatteryStaple', salt);
+    const wrongKey = await deriveKeyFromPassphrase('WrongPassphrase!', salt);
+
+    const verifier = await createKeyVerifier(rightKey);
+    assert.equal(await verifyKeyWithVerifier(rightKey, verifier), true);
+    assert.equal(await verifyKeyWithVerifier(wrongKey, verifier), false);
+
+    const r1 = generateRecoveryKey();
+    const r2 = generateRecoveryKey();
+    assert.match(r1, /^WF-[0-9A-F]{4}(-[0-9A-F]{4}){7}$/);
+    assert.notEqual(r1, r2);
+    assert.equal(normalizeRecoveryKey(`  ${r1.toLowerCase()}  `), r1);
+  });
+
+  it('removes deterministic STATIC_APP_SECRET derivation from lib/journal-service.ts and clears keys in AuthContext.tsx', () => {
+    const journalServiceSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'lib/journal-service.ts'),
+      'utf8'
+    );
+    assert.equal(journalServiceSrc.includes('STATIC_APP_SECRET'), false);
+    assert.equal(journalServiceSrc.includes('computeDeterministicSalt'), false);
+    assert.equal(journalServiceSrc.includes('falling back to plaintext'), false);
+
+    const authContextSrc = fs.readFileSync(
+      path.resolve(process.cwd(), 'context/AuthContext.tsx'),
+      'utf8'
+    );
+    assert.equal(authContextSrc.includes('clearEncryptionKey'), true);
   });
 });

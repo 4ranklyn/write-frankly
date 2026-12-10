@@ -43,12 +43,33 @@ export function generateRandomBytes(length: number): Uint8Array {
   return bytes;
 }
 
+export const PBKDF2_ITERATIONS = 600_000;
+export const LEGACY_V1_PBKDF2_ITERATIONS = 100_000;
+export const SALT_BYTE_LENGTH = 16; // 128-bit per-user random salt
+export const KEY_VERIFIER_PLAINTEXT = 'write-frankly-zk-verifier-v2';
+
+export type CiphertextVersion = 'v1-aes-gcm' | 'v2-aes-gcm';
+
 /**
- * Derives a 256-bit AES-GCM CryptoKey from a user passphrase and salt using PBKDF2 with 100,000 iterations of SHA-256.
+ * Derives a non-extractable 256-bit AES-GCM CryptoKey from a user passphrase and per-user salt
+ * using PBKDF2-HMAC-SHA256 with 600,000 iterations by default.
  */
-export async function deriveKeyFromPassphrase(passphrase: string, salt: Uint8Array): Promise<CryptoKey> {
+export async function deriveKeyFromPassphrase(
+  passphrase: string,
+  salt: Uint8Array,
+  iterations: number = PBKDF2_ITERATIONS
+): Promise<CryptoKey> {
   if (!isWebCryptoSupported()) {
     throw new Error('Web Crypto API is not supported in this browser environment');
+  }
+  if (!passphrase) {
+    throw new Error('Passphrase is required for key derivation');
+  }
+  if (!salt || salt.byteLength < SALT_BYTE_LENGTH) {
+    throw new Error(`Salt must be at least ${SALT_BYTE_LENGTH} bytes`);
+  }
+  if (!Number.isInteger(iterations) || iterations < LEGACY_V1_PBKDF2_ITERATIONS) {
+    throw new Error('PBKDF2 iteration count is below minimum security threshold');
   }
 
   const enc = new TextEncoder();
@@ -64,7 +85,7 @@ export async function deriveKeyFromPassphrase(passphrase: string, salt: Uint8Arr
     {
       name: 'PBKDF2',
       salt: salt as unknown as BufferSource,
-      iterations: 100000,
+      iterations,
       hash: 'SHA-256',
     },
     keyMaterial,
@@ -78,11 +99,54 @@ export interface EncryptedPayload {
   ciphertext: string;
   iv: string;
   salt?: string;
-  version: 'v1-aes-gcm';
+  version: CiphertextVersion;
 }
 
 /**
- * Encrypts a plaintext string using AES-GCM 256-bit.
+ * Generates a 128-bit cryptographically random recovery key formatted for user backup.
+ * Format: WF-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX-XXXX
+ */
+export function generateRecoveryKey(): string {
+  const bytes = generateRandomBytes(16);
+  const hex = Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0').toUpperCase())
+    .join('');
+  const groups = hex.match(/.{1,4}/g) ?? [hex];
+  return `WF-${groups.join('-')}`;
+}
+
+/**
+ * Normalizes a user-entered recovery key before key derivation.
+ */
+export function normalizeRecoveryKey(input: string): string {
+  return input.trim().toUpperCase().replace(/\s+/g, '');
+}
+
+/**
+ * Creates an authenticated verifier ciphertext to confirm a passphrase unlocks the right key
+ * without ever storing the passphrase or raw key material.
+ */
+export async function createKeyVerifier(key: CryptoKey): Promise<EncryptedPayload> {
+  return encryptText(KEY_VERIFIER_PLAINTEXT, key);
+}
+
+/**
+ * Verifies a derived CryptoKey against a stored EncryptedPayload verifier.
+ */
+export async function verifyKeyWithVerifier(
+  key: CryptoKey,
+  verifier: EncryptedPayload
+): Promise<boolean> {
+  try {
+    const decrypted = await decryptText(verifier.ciphertext, verifier.iv, key);
+    return decrypted === KEY_VERIFIER_PLAINTEXT;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Encrypts a plaintext string using AES-GCM 256-bit (v2-aes-gcm envelope).
  * Returns Base64-encoded ciphertext and IV.
  */
 export async function encryptText(plainText: string, key: CryptoKey): Promise<EncryptedPayload> {
@@ -105,7 +169,7 @@ export async function encryptText(plainText: string, key: CryptoKey): Promise<En
   return {
     ciphertext: bufferToBase64(ciphertextBuffer),
     iv: bufferToBase64(iv),
-    version: 'v1-aes-gcm',
+    version: 'v2-aes-gcm',
   };
 }
 
