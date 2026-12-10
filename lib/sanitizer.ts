@@ -36,7 +36,7 @@ export const PII_PATTERNS = {
   apiKey: /\b(AIza[0-9A-Za-z_-]{35}|sk-[a-zA-Z0-9_-]{20,})\b/g,
   creditCard: /\b(?:\d{4}[ -]?){3}\d{4}\b|\b\d{13,19}\b/g,
   ssn: /\b\d{3}[- ]\d{2}[- ]\d{4}\b/g,
-  email: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+  email: /(?<![a-zA-Z0-9._%+-])[a-zA-Z0-9._%+-]{1,64}@(?:[a-zA-Z0-9-]{1,63}\.){1,20}[a-zA-Z]{2,63}/g,
   phone: /(?:\+?1[-. ]?)?\(?([0-9]{3})\)?[-. ]?([0-9]{3})[-. ]?([0-9]{4})\b/g,
 };
 
@@ -46,13 +46,17 @@ export const PII_PATTERNS = {
 export function scrubPII(text: string): string {
   if (typeof text !== 'string') return '';
 
-  return text
+  let result = text
     .replace(PII_PATTERNS.bearerToken, '[TOKEN REDACTED]')
     .replace(PII_PATTERNS.apiKey, '[API_KEY REDACTED]')
     .replace(PII_PATTERNS.creditCard, '[CREDIT CARD REDACTED]')
-    .replace(PII_PATTERNS.ssn, '[SSN REDACTED]')
-    .replace(PII_PATTERNS.email, '[EMAIL REDACTED]')
-    .replace(PII_PATTERNS.phone, '[PHONE REDACTED]');
+    .replace(PII_PATTERNS.ssn, '[SSN REDACTED]');
+
+  if (result.includes('@')) {
+    result = result.replace(PII_PATTERNS.email, '[EMAIL REDACTED]');
+  }
+
+  return result.replace(PII_PATTERNS.phone, '[PHONE REDACTED]');
 }
 
 /**

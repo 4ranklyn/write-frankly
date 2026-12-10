@@ -119,6 +119,43 @@ describe('Sanitizer Test Suite', () => {
       const cleaned = scrubPII(text);
       assert.strictEqual(cleaned, text);
     });
+
+    it('should redact valid email variants including plus tags, subdomains, and multi-part TLDs', () => {
+      const text = 'Send copies to alice+work_01@mail.sub-domain.co.uk and bob%dev-2@my-org.io now.';
+      const cleaned = scrubPII(text);
+      assert.strictEqual(cleaned, 'Send copies to [EMAIL REDACTED] and [EMAIL REDACTED] now.');
+    });
+
+    it('should preserve adjacent punctuation around redacted email addresses', () => {
+      const text = 'Reach out (john.doe@example.com), "alice@test.org", or email support@company.org.';
+      const cleaned = scrubPII(text);
+      assert.strictEqual(
+        cleaned,
+        'Reach out ([EMAIL REDACTED]), "[EMAIL REDACTED]", or email [EMAIL REDACTED].'
+      );
+    });
+
+    it('should handle adversarial 20,000-character inputs in linear time (< 10ms)', () => {
+      const adversarialInputs = [
+        'A'.repeat(20000),
+        `${'a'.repeat(10000)}@${'b'.repeat(10000)}`,
+        `a@${'b.'.repeat(10000)}`,
+        `${'a.'.repeat(10000)}@example.com`,
+        'a@b.'.repeat(5000),
+      ];
+
+      for (const input of adversarialInputs) {
+        const start = performance.now();
+        const cleaned = scrubPII(input);
+        const elapsedMs = performance.now() - start;
+
+        assert.strictEqual(cleaned, input);
+        assert.ok(
+          elapsedMs < 10,
+          `Expected scrubPII to finish in < 10ms, took ${elapsedMs.toFixed(2)}ms`
+        );
+      }
+    });
   });
 
   describe('Combined Payload Sanitation (sanitizeAndScrubPayload)', () => {

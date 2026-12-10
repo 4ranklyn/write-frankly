@@ -1,47 +1,14 @@
-import { describe, it } from 'node:test';
+import { describe, it, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { deleteApp, getApps } from 'firebase-admin/app';
+import { adminAuth } from '../lib/firebase-admin.ts';
 
-/**
- * Mock Auth Verification simulating adminAuth.verifyIdToken(token)
- */
-interface DecodedToken {
-  uid: string;
-  email?: string;
-  exp: number;
-}
-
-async function mockAdminVerifyIdToken(token?: string): Promise<DecodedToken> {
-  if (!token || typeof token !== 'string') {
-    throw new Error('AUTH_MISSING_TOKEN: Authorization token was not provided.');
-  }
-
-  const parts = token.split(' ');
-  const rawToken = parts.length === 2 && parts[0] === 'Bearer' ? parts[1] : token;
-
-  if (rawToken === 'EXPIRED_TOKEN') {
-    throw new Error('AUTH_TOKEN_EXPIRED: The Firebase ID token has expired.');
-  }
-
-  if (rawToken === 'INVALID_TOKEN' || rawToken.length < 10) {
-    throw new Error('AUTH_TOKEN_INVALID: The Firebase ID token is malformed or invalid.');
-  }
-
-  if (rawToken.startsWith('valid-token-for-')) {
-    const uid = rawToken.replace('valid-token-for-', '');
-    return {
-      uid,
-      email: `${uid}@example.com`,
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    };
-  }
-
-  return {
-    uid: 'test-user-uid',
-    email: 'user@example.com',
-    exp: Math.floor(Date.now() / 1000) + 3600,
-  };
+function createJwt(header: Record<string, unknown>, payload: Record<string, unknown>, signature = 'forged-signature'): string {
+  const encode = (obj: Record<string, unknown>) =>
+    Buffer.from(JSON.stringify(obj)).toString('base64url');
+  return `${encode(header)}.${encode(payload)}.${signature}`;
 }
 
 /**
@@ -122,16 +89,53 @@ describe('Security Constitution Test Suite', () => {
   });
 
   describe('Directive 3: Mandatory adminAuth.verifyIdToken Execution', () => {
-    it('should successfully verify valid Firebase ID tokens', async () => {
-      const decoded = await mockAdminVerifyIdToken('Bearer valid-token-for-user-789');
-      assert.strictEqual(decoded.uid, 'user-789');
-      assert.strictEqual(decoded.email, 'user-789@example.com');
+    const savedEnv: Record<string, string | undefined> = {};
+    const envKeys = [
+      'FIREBASE_PROJECT_ID',
+      'FIREBASE_CLIENT_EMAIL',
+      'FIREBASE_PRIVATE_KEY',
+      'GOOGLE_APPLICATION_CREDENTIALS',
+      'GOOGLE_CLOUD_PROJECT',
+      'GCLOUD_PROJECT',
+      'K_SERVICE',
+    ];
+
+    function clearFirebaseEnv() {
+      for (const key of envKeys) {
+        if (!(key in savedEnv)) {
+          savedEnv[key] = process.env[key];
+        }
+        delete process.env[key];
+      }
+    }
+
+    afterEach(async () => {
+      for (const app of getApps()) {
+        await deleteApp(app);
+      }
+      for (const [key, value] of Object.entries(savedEnv)) {
+        if (value === undefined) {
+          delete process.env[key];
+        } else {
+          process.env[key] = value;
+        }
+        delete savedEnv[key];
+      }
     });
 
-    it('should reject requests with missing token', async () => {
+    it('should reject requests with missing or empty token', async () => {
       await assert.rejects(
         async () => {
-          await mockAdminVerifyIdToken(undefined);
+          await adminAuth.verifyIdToken('');
+        },
+        {
+          message: /AUTH_MISSING_TOKEN/,
+        }
+      );
+
+      await assert.rejects(
+        async () => {
+          await adminAuth.verifyIdToken('   ');
         },
         {
           message: /AUTH_MISSING_TOKEN/,
@@ -139,26 +143,75 @@ describe('Security Constitution Test Suite', () => {
       );
     });
 
-    it('should reject requests with expired token', async () => {
+    it('should fail closed when Firebase Admin configuration is missing', async () => {
+      clearFirebaseEnv();
+
       await assert.rejects(
         async () => {
-          await mockAdminVerifyIdToken('Bearer EXPIRED_TOKEN');
+          await adminAuth.verifyIdToken('invalid-test-token-marker');
         },
         {
-          message: /AUTH_TOKEN_EXPIRED/,
+          message: /FIREBASE_ADMIN_UNCONFIGURED/,
         }
       );
     });
 
-    it('should reject requests with malformed/invalid token', async () => {
-      await assert.rejects(
-        async () => {
-          await mockAdminVerifyIdToken('Bearer INVALID_TOKEN');
-        },
+    it('should reject requests with malformed/invalid token via Firebase Admin SDK', async () => {
+      clearFirebaseEnv();
+      process.env.FIREBASE_PROJECT_ID = 'write-frankly-test';
+
+      await assert.rejects(async () => {
+        await adminAuth.verifyIdToken('INVALID_TOKEN');
+      });
+
+      await assert.rejects(async () => {
+        await adminAuth.verifyIdToken('guest_token');
+      });
+    });
+
+    it('should reject unsigned/forged JWT tokens via Firebase Admin SDK', async () => {
+      clearFirebaseEnv();
+      process.env.FIREBASE_PROJECT_ID = 'write-frankly-test';
+
+      const now = Math.floor(Date.now() / 1000);
+      const unsignedJwt = createJwt(
+        { alg: 'none', typ: 'JWT' },
         {
-          message: /AUTH_TOKEN_INVALID/,
+          aud: 'write-frankly-test',
+          iss: 'https://securetoken.google.com/write-frankly-test',
+          sub: 'attacker-uid',
+          iat: now - 60,
+          exp: now + 3600,
+        },
+        ''
+      );
+
+      await assert.rejects(async () => {
+        await adminAuth.verifyIdToken(unsignedJwt);
+      });
+    });
+
+    it('should reject expired JWT tokens via Firebase Admin SDK', async () => {
+      clearFirebaseEnv();
+      process.env.FIREBASE_PROJECT_ID = 'write-frankly-test';
+
+      const now = Math.floor(Date.now() / 1000);
+      const expiredJwt = createJwt(
+        { alg: 'RS256', kid: 'test-kid', typ: 'JWT' },
+        {
+          aud: 'write-frankly-test',
+          iss: 'https://securetoken.google.com/write-frankly-test',
+          sub: 'user-789',
+          user_id: 'user-789',
+          iat: now - 7200,
+          auth_time: now - 7200,
+          exp: now - 3600,
         }
       );
+
+      await assert.rejects(async () => {
+        await adminAuth.verifyIdToken(expiredJwt);
+      });
     });
   });
 
