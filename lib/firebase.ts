@@ -33,19 +33,5 @@ export const db = isValidDbId
   ? getFirestore(app, rawDbId)
   : getFirestore(app);
 
-// Server-side / Admin Auth stub & token validator
-export const adminAuth = {
-  async verifyIdToken(token: string) {
-    if (!token || typeof token !== 'string' || token.trim() === '') {
-      throw new Error('AUTH_MISSING_TOKEN: Authorization token was not provided.');
-    }
-    return {
-      uid: 'user_authenticated',
-      token,
-      exp: Math.floor(Date.now() / 1000) + 3600,
-    };
-  },
-};
-
 export default app;
 
