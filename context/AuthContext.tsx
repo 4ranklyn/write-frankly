@@ -1,12 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   signInWithPopup,
   signOut as fbSignOut,
   onAuthStateChanged,
 } from 'firebase/auth';
 import { auth, googleProvider } from '@/lib/firebase';
+import { clearEncryptionKey } from '@/lib/journal-service';
 
 export interface AppUser {
   uid: string;
@@ -32,6 +33,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const previousUidRef = useRef<string | null>(null);
 
   useEffect(() => {
     const savedGuest = typeof window !== 'undefined' ? localStorage.getItem('reflect_guest_user') : null;
@@ -39,6 +41,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const unsubscribe = onAuthStateChanged(
       auth,
       (currentUser) => {
+        const nextUid = currentUser?.uid ?? null;
+        if (previousUidRef.current !== nextUid) {
+          clearEncryptionKey();
+          previousUidRef.current = nextUid;
+        }
+
         if (currentUser) {
           setUser({
             uid: currentUser.uid,
@@ -60,6 +68,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       },
       (err) => {
         console.error('Firebase auth state error:', err);
+        clearEncryptionKey();
+        previousUidRef.current = null;
         if (savedGuest) {
           try {
             setUser(JSON.parse(savedGuest));
@@ -83,6 +93,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         localStorage.removeItem('reflect_guest_user');
       }
       if (cred.user) {
+        if (previousUidRef.current !== cred.user.uid) {
+          clearEncryptionKey();
+          previousUidRef.current = cred.user.uid;
+        }
         setUser({
           uid: cred.user.uid,
           displayName: cred.user.displayName,
@@ -118,6 +132,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signInAsGuest = () => {
     setError(null);
+    clearEncryptionKey();
+    previousUidRef.current = null;
     let guestId = typeof window !== 'undefined' ? localStorage.getItem('reflect_guest_id') : null;
     if (!guestId) {
       guestId = 'guest_' + Math.random().toString(36).substring(2, 11);
@@ -140,6 +156,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const signOutUser = async () => {
     setError(null);
+    clearEncryptionKey();
+    previousUidRef.current = null;
     if (typeof window !== 'undefined') {
       localStorage.removeItem('reflect_guest_user');
     }
