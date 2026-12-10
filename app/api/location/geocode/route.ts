@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { adminAuth } from "@/lib/firebase";
+import { adminAuth } from "@/lib/firebase-admin";
 
 export async function POST(req: NextRequest) {
   try {
@@ -8,8 +8,17 @@ export async function POST(req: NextRequest) {
     if (!authHeader?.startsWith("Bearer ")) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
-    const token = authHeader.split("Bearer ")[1];
-    await adminAuth.verifyIdToken(token);
+    const token = authHeader.slice("Bearer ".length).trim();
+    if (!token) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    try {
+      await adminAuth.verifyIdToken(token);
+    } catch (authError) {
+      console.error("Geocode Auth Verification Failed:", authError);
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
     // 2. Parse Coordinates
     const { latitude, longitude } = await req.json();

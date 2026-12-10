@@ -1,15 +1,17 @@
 "use client";
 
 import { useState } from "react";
-import { useAuth } from "@/context/AuthContext";
 import { auth } from "@/lib/firebase";
 
 export function useLocation() {
-  const { user } = useAuth();
   const [locality, setLocality] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
   const fetchCurrentLocation = async (): Promise<string | null> => {
+    if (!auth.currentUser) {
+      return null;
+    }
+
     if (typeof window === 'undefined' || !navigator.geolocation) {
       console.warn("Geolocation is not supported in this environment");
       return null;
@@ -20,9 +22,17 @@ export function useLocation() {
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
           try {
-            const token = auth.currentUser
-              ? await auth.currentUser.getIdToken().catch(() => 'guest_token')
-              : 'guest_token';
+            const currentUser = auth.currentUser;
+            if (!currentUser) {
+              resolve(null);
+              return;
+            }
+
+            const token = await currentUser.getIdToken();
+            if (!token) {
+              resolve(null);
+              return;
+            }
 
             const res = await fetch("/api/location/geocode", {
               method: "POST",
