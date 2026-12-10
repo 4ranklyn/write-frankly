@@ -15,6 +15,7 @@ import {
   STARTERS_BY_PERSONALITY,
 } from '@/types/journal';
 import { subscribeToUserEntries, saveJournalEntry, deleteJournalEntry } from '@/lib/journal-service';
+import { applyDebriefMessagesToEntry, resolveLatestEntry } from '@/lib/debrief-messages';
 import { getCurrentTimestamp, generateUniqueId, formatDateTime, formatTimeOnly, formatDisplayLocation } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
 import {
@@ -107,6 +108,21 @@ export function Dashboard({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingSyncEntryRef = useRef<JournalEntry | null>(null);
+  const entriesRef = useRef<JournalEntry[]>(entries);
+  const guestEntryRef = useRef<JournalEntry | null>(guestEntry);
+  const checkInTargetEntryRef = useRef<JournalEntry | null>(checkInTargetEntry);
+
+  useEffect(() => {
+    entriesRef.current = entries;
+  }, [entries]);
+
+  useEffect(() => {
+    guestEntryRef.current = guestEntry;
+  }, [guestEntry]);
+
+  useEffect(() => {
+    checkInTargetEntryRef.current = checkInTargetEntry;
+  }, [checkInTargetEntry]);
 
   const { scheduleSync, flushPendingSync } = useAutoSync(async () => {
     if (!user || isGuest || !pendingSyncEntryRef.current) return;
@@ -1827,22 +1843,48 @@ export function Dashboard({
           preferences={preferences}
           onUpdatePreferences={handleUpdatePreferences}
           userId={user?.uid}
-          onSaveMessages={async (newMessages) => {
-            if (checkInTargetEntry) {
-              const updated = {
-                ...checkInTargetEntry,
-                messages: newMessages,
-                updatedAt: getCurrentTimestamp(),
-              };
-              if (isGuest) {
-                setGuestEntry(updated);
-                setEntries((prev) => prev.map((e) => (e.id === checkInTargetEntry.id ? updated : e)));
-              } else {
-                if (user) await saveJournalEntry(user.uid, updated);
-                setEntries((prev) => prev.map((e) => (e.id === checkInTargetEntry.id ? updated : e)));
-              }
-            }
-          }}
+          onSaveMessages={
+            checkInTargetEntry
+              ? async (newMessages) => {
+                  const targetEntry = checkInTargetEntryRef.current ?? checkInTargetEntry;
+                  if (!targetEntry) return;
+
+                  const latestEntry = resolveLatestEntry(
+                    entriesRef.current,
+                    targetEntry.id,
+                    targetEntry,
+                    isGuest ? guestEntryRef.current : null
+                  );
+
+                  const updated = applyDebriefMessagesToEntry(
+                    latestEntry,
+                    newMessages,
+                    getCurrentTimestamp()
+                  );
+
+                  entriesRef.current = entriesRef.current.map((e) =>
+                    e.id === targetEntry.id ? updated : e
+                  );
+                  if (isGuest) {
+                    guestEntryRef.current = updated;
+                  }
+                  if (pendingSyncEntryRef.current?.id === targetEntry.id) {
+                    pendingSyncEntryRef.current = updated;
+                  }
+                  checkInTargetEntryRef.current = updated;
+
+                  setCheckInTargetEntry((prev) => (prev?.id === targetEntry.id ? updated : prev));
+
+                  if (isGuest) {
+                    setGuestEntry(updated);
+                    setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
+                  } else {
+                    setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
+                    if (user) await saveJournalEntry(user.uid, updated);
+                  }
+                }
+              : undefined
+          }
           isGuest={isGuest}
           onSaveSuccess={(msg) => setSaveToastMessage(msg || 'Debrief saved successfully')}
         />

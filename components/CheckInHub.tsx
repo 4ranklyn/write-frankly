@@ -5,6 +5,7 @@ import { JournalEntry, ChatMessage, UserPreferences, AIPersonality, getPersonaLa
 import { Send, X, RefreshCw, Sparkles, Sliders, MapPin, BookOpen, Check } from 'lucide-react';
 import { generateUniqueId, getCurrentTimestamp, formatDateTime } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
+import { extractDebriefMessages } from '@/lib/debrief-messages';
 import ReactMarkdown from 'react-markdown';
 import { PersonalitySettings } from '@/components/PersonalitySettings';
 import { getStoredUserPreferences, saveUserPreferences } from '@/lib/journal-service';
@@ -56,6 +57,14 @@ export function CheckInHub({
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const isUserScrolledUp = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
+
+  const persistDebriefMessages = async (candidateMessages: ChatMessage[]) => {
+    if (isGlobal || !entry || !onSaveMessages) return;
+    const debriefOnly = extractDebriefMessages(candidateMessages);
+    if (debriefOnly.length === 0) return;
+    const sanitized = JSON.parse(JSON.stringify(sanitizePayload(debriefOnly))) as ChatMessage[];
+    await onSaveMessages(sanitized);
+  };
 
   const handleScroll = () => {
     if (scrollContainerRef.current) {
@@ -226,9 +235,8 @@ export function CheckInHub({
           };
           const updatedMessages = [finalAiMessage];
           setMessages(updatedMessages);
-          if (onSaveMessages) {
-            const sanitized = JSON.parse(JSON.stringify(sanitizePayload(updatedMessages))) as ChatMessage[];
-            await onSaveMessages(sanitized);
+          if (!isGlobal && entry && onSaveMessages) {
+            await persistDebriefMessages(updatedMessages);
           }
         }
       } catch (err: unknown) {
@@ -266,21 +274,22 @@ export function CheckInHub({
     const userText = input.trim();
     setInput('');
 
+    const turnMode: 'debrief' | 'global_checkin' = isGlobal ? 'global_checkin' : 'debrief';
+
     const userMsg: ChatMessage = {
       id: generateUniqueId('msg_user'),
       role: 'user',
       content: userText,
       timestamp: getCurrentTimestamp(),
-      mode: 'debrief',
+      mode: turnMode,
     };
 
     const newMessages = [...messages, userMsg];
     setMessages(newMessages);
 
-    // Optimistic background persistence of user input
-    if (onSaveMessages) {
-      const sanitized = JSON.parse(JSON.stringify(sanitizePayload(newMessages))) as ChatMessage[];
-      onSaveMessages(sanitized).catch((e) => console.warn('Optimistic save notice:', e));
+    // Optimistic background persistence of user input (entry-scoped debrief only)
+    if (!isGlobal && entry && onSaveMessages) {
+      persistDebriefMessages(newMessages).catch((e) => console.warn('Optimistic save notice:', e));
     }
 
     setIsLoading(true);
@@ -305,7 +314,7 @@ export function CheckInHub({
           reflectionText: userText,
           prompt: userText,
           history: newMessages,
-          mode: 'debrief',
+          mode: turnMode,
           tone: userPreferences.personality,
           personality: userPreferences.personality,
           customToneDirective: userPreferences.customToneDirective,
@@ -349,7 +358,7 @@ export function CheckInHub({
                   role: 'assistant',
                   content: accumulatedText,
                   timestamp: getCurrentTimestamp(),
-                  mode: 'debrief',
+                  mode: turnMode,
                 },
               ];
             }
@@ -364,13 +373,12 @@ export function CheckInHub({
           role: 'assistant',
           content: accumulatedText,
           timestamp: getCurrentTimestamp(),
-          mode: 'debrief',
+          mode: turnMode,
         };
         const finalMessages = [...newMessages, aiMsg];
         setMessages(finalMessages);
-        if (onSaveMessages) {
-          const sanitized = JSON.parse(JSON.stringify(sanitizePayload(finalMessages))) as ChatMessage[];
-          await onSaveMessages(sanitized);
+        if (!isGlobal && entry && onSaveMessages) {
+          await persistDebriefMessages(finalMessages);
         }
       }
     } catch (e: unknown) {
@@ -392,11 +400,10 @@ export function CheckInHub({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
-    if (onSaveMessages && messages.length > 0) {
-      const sanitized = JSON.parse(JSON.stringify(sanitizePayload(messages))) as ChatMessage[];
-      await onSaveMessages(sanitized);
+    if (!isGlobal && entry && onSaveMessages && messages.length > 0) {
+      await persistDebriefMessages(messages);
     }
-    if (onSaveSuccess) {
+    if (!isGlobal && entry && onSaveSuccess) {
       onSaveSuccess('Debrief saved successfully');
     }
     onClose();
