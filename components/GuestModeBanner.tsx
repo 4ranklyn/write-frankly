@@ -44,19 +44,19 @@ export function GuestModeBanner({ onSignUp, isOpen = false, onClose }: GuestMode
       contentId="guest-mode-bottom-sheet"
       ariaLabel="Guest mode notice"
       overlayClassName="items-end sm:items-center p-0 sm:p-4"
-      contentClassName="sm:max-w-sm bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-t-3xl sm:rounded-2xl shadow-2xl p-5 text-zinc-900 dark:text-zinc-100 animate-in slide-in-from-bottom-4 duration-200"
+      contentClassName="sm:max-w-sm bg-[var(--surface)] border border-[var(--outline-control)] rounded-t-xl sm:rounded-lg shadow-2xl p-5 text-[var(--on-surface)] animate-in slide-in-from-bottom-4 duration-200"
     >
-      <div className="w-10 h-1 bg-zinc-200 dark:bg-zinc-700 rounded-full mx-auto mb-4 sm:hidden" />
-      <div className="flex items-start justify-between">
+      <div className="w-10 h-1 bg-[var(--outline-control)] rounded-full mx-auto mb-4 sm:hidden" />
+      <div className="flex items-start justify-between gap-2">
         <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-xl bg-amber-50 dark:bg-amber-950/60 border border-amber-200/80 dark:border-amber-800/60 flex items-center justify-center text-amber-600 dark:text-amber-400">
+          <div className="w-9 h-9 rounded bg-[var(--primary-container)] border border-[var(--outline-control)] flex items-center justify-center text-[var(--on-primary-container)] shrink-0">
             <ShieldAlert className="w-4 h-4" />
           </div>
           <div>
             <ModalDialogTitle asChild>
-              <h3 className="font-semibold text-sm text-zinc-900 dark:text-zinc-100">Local Mode</h3>
+              <h3 className="eh-title-md text-[var(--on-surface)]">Local Mode</h3>
             </ModalDialogTitle>
-            <p className="text-[11px] text-zinc-500 dark:text-zinc-400">Private to this browser</p>
+            <p className="eh-body-sm text-[var(--on-surface-variant)]">Private to this browser</p>
           </div>
         </div>
         <button
@@ -64,34 +64,34 @@ export function GuestModeBanner({ onSignUp, isOpen = false, onClose }: GuestMode
           id="dismiss-guest-banner-btn"
           onClick={handleDismiss}
           aria-label="Close guest notice"
-          className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 transition-colors cursor-pointer"
+          className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -mt-1 -mr-1 rounded flex items-center justify-center cursor-pointer shrink-0"
         >
           <X className="w-4 h-4" />
         </button>
       </div>
 
       <ModalDialogDescription asChild>
-        <p className="text-xs text-zinc-600 dark:text-zinc-300 mt-3 leading-relaxed">
+        <p className="eh-body-md text-[var(--on-surface-variant)] mt-3">
           You are in local mode. Create an account to sync your reflections across devices securely.
         </p>
       </ModalDialogDescription>
 
-      <div className="mt-4 space-y-2">
+      <div className="mt-5 space-y-2">
         <button
           type="button"
           onClick={() => {
             handleDismiss();
             onSignUp();
           }}
-          className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-black dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-medium transition-all shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
+          className="w-full eh-keycap-primary px-4 rounded eh-label-lg flex items-center justify-center space-x-2 cursor-pointer"
         >
-          <Sparkles className="w-3.5 h-3.5" />
+          <Sparkles className="w-4 h-4" />
           <span>Create an account to sync</span>
         </button>
         <button
           type="button"
           onClick={handleDismiss}
-          className="w-full py-2 px-4 rounded-xl text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 text-xs font-medium transition-colors cursor-pointer"
+          className="w-full eh-keycap-ghost px-4 rounded eh-label-lg cursor-pointer"
         >
           Continue writing locally
         </button>

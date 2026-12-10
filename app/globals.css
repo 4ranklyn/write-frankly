@@ -1,24 +1,447 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #18181b;
+  /* Core brand & semantic colors */
+  --color-primary: #FFCC00;
+  --color-on-primary: #0A0A0A;
+  --color-error: #BA1A1A;
+  --color-on-error: #FFFFFF;
+  --color-success: #15803D;
+  --color-on-success: #FFFFFF;
+
+  /* Explicit light & dark tokens */
+  --color-light-accent: #005FCC;
+  --color-light-on-accent: #FFFFFF;
+  --color-light-accent-container: #D4E3FF;
+  --color-light-on-accent-container: #001C39;
+  --color-light-focus-ring: #005FCC;
+  --color-light-primary-container: #FFE08B;
+  --color-light-on-primary-container: #241A00;
+  --color-light-surface: #FFFFFF;
+  --color-light-on-surface: #0A0A0A;
+  --color-light-on-surface-variant: #525252;
+  --color-light-surface-container-low: #F7F7F8;
+  --color-light-surface-container: #EFEFF1;
+  --color-light-surface-container-high: #E4E4E7;
+  --color-light-outline: #D4D4D8;
+  --color-light-outline-control: #71717A;
+  --color-light-outline-strong: #18181B;
+  --color-light-inverse-surface: #111111;
+  --color-light-inverse-on-surface: #FFFFFF;
+  --color-light-error-container: #FFDAD6;
+  --color-light-on-error-container: #410002;
+
+  --color-dark-accent: #4FA0FF;
+  --color-dark-on-accent: #001C39;
+  --color-dark-accent-container: #00315D;
+  --color-dark-on-accent-container: #D4E3FF;
+  --color-dark-focus-ring: #4FA0FF;
+  --color-dark-primary-container: #3D2F00;
+  --color-dark-on-primary-container: #FFE08B;
+  --color-dark-surface: #0D0D0F;
+  --color-dark-on-surface: #F4F4F5;
+  --color-dark-on-surface-variant: #A1A1AA;
+  --color-dark-surface-container-low: #141417;
+  --color-dark-surface-container: #1C1C21;
+  --color-dark-surface-container-high: #27272D;
+  --color-dark-outline: #2E2E36;
+  --color-dark-outline-control: #8E8E98;
+  --color-dark-outline-strong: #E4E4E7;
+  --color-dark-inverse-surface: #F4F4F5;
+  --color-dark-inverse-on-surface: #0D0D0F;
+  --color-dark-error-container: #690005;
+  --color-dark-on-error-container: #FFDAD6;
+
+  /* Typography */
+  --font-sans: "Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-editorial: "Oranienbaum", Georgia, "Times New Roman", serif;
+
+  /* Spacing tokens */
+  --spacing-gutter-xs: 4px;
+  --spacing-gutter-sm: 8px;
+  --spacing-gutter-md: 16px;
+  --spacing-gutter-lg: 24px;
+  --spacing-gutter-xl: 32px;
+  --spacing-section: 48px;
+  --spacing-page-margin: 24px;
+
+  /* Radius tokens */
+  --radius-none: 0px;
+  --radius-sm: 4px;
+  --radius-DEFAULT: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-full: 9999px;
 }
 
 @layer base {
   :root {
-    --primary: #18181b;
-    --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+    --primary: #FFCC00;
+    --on-primary: #0A0A0A;
+    --error: #BA1A1A;
+    --on-error: #FFFFFF;
+    --success: #15803D;
+    --on-success: #FFFFFF;
+
+    --accent: #005FCC;
+    --on-accent: #FFFFFF;
+    --accent-container: #D4E3FF;
+    --on-accent-container: #001C39;
+    --focus-ring: #005FCC;
+    --primary-container: #FFE08B;
+    --on-primary-container: #241A00;
+
+    --surface: #FFFFFF;
+    --on-surface: #0A0A0A;
+    --on-surface-variant: #525252;
+    --surface-container-low: #F7F7F8;
+    --surface-container: #EFEFF1;
+    --surface-container-high: #E4E4E7;
+
+    --outline: #D4D4D8;
+    --outline-control: #71717A;
+    --outline-strong: #18181B;
+
+    --inverse-surface: #111111;
+    --inverse-on-surface: #FFFFFF;
+
+    --error-container: #FFDAD6;
+    --on-error-container: #410002;
+
+    --frosted-bg: rgba(255, 255, 255, 0.82);
+    --frosted-inverse-bg: rgba(17, 17, 17, 0.88);
+    --well-inset-shadow: inset 0 1px 2px rgba(10, 10, 10, 0.08);
+    --keycap-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.85), inset 0 -1px 0 rgba(10, 10, 10, 0.12), 0 1px 1px rgba(10, 10, 10, 0.08);
+    --keycap-primary-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.5), inset 0 -1.5px 0 rgba(10, 10, 10, 0.22), 0 1px 2px rgba(10, 10, 10, 0.14);
+    --keycap-gradient: linear-gradient(180deg, #FFFFFF 0%, #EFEFF1 100%);
+    --keycap-primary-gradient: linear-gradient(180deg, #FFD633 0%, #FFCC00 100%);
+    --keycap-danger-gradient: linear-gradient(180deg, #CC2222 0%, #BA1A1A 100%);
+
+    --font-sans: "Google Sans Flex", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --font-editorial: "Oranienbaum", Georgia, "Times New Roman", serif;
+
+    --ease-spatial-spring: cubic-bezier(0.22, 1.25, 0.36, 1);
+    --ease-tactile-snap: cubic-bezier(0.2, 0, 0, 1);
+    --ease-surface-exit: cubic-bezier(0.3, 0, 1, 1);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --accent: #4FA0FF;
+      --on-accent: #001C39;
+      --accent-container: #00315D;
+      --on-accent-container: #D4E3FF;
+      --focus-ring: #4FA0FF;
+      --primary-container: #3D2F00;
+      --on-primary-container: #FFE08B;
+
+      --surface: #0D0D0F;
+      --on-surface: #F4F4F5;
+      --on-surface-variant: #A1A1AA;
+      --surface-container-low: #141417;
+      --surface-container: #1C1C21;
+      --surface-container-high: #27272D;
+
+      --outline: #2E2E36;
+      --outline-control: #8E8E98;
+      --outline-strong: #E4E4E7;
+
+      --inverse-surface: #F4F4F5;
+      --inverse-on-surface: #0D0D0F;
+
+      --error-container: #690005;
+      --on-error-container: #FFDAD6;
+
+      --frosted-bg: rgba(20, 20, 23, 0.84);
+      --frosted-inverse-bg: rgba(28, 28, 33, 0.92);
+      --well-inset-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.55);
+      --keycap-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.08), inset 0 -1px 0 rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.35);
+      --keycap-primary-bevel: inset 0 1px 0 rgba(255, 255, 255, 0.45), inset 0 -1.5px 0 rgba(10, 10, 10, 0.3), 0 1px 2px rgba(0, 0, 0, 0.45);
+      --keycap-gradient: linear-gradient(180deg, #27272D 0%, #1C1C21 100%);
+      --keycap-primary-gradient: linear-gradient(180deg, #FFD633 0%, #FFCC00 100%);
+      --keycap-danger-gradient: linear-gradient(180deg, #CC2222 0%, #BA1A1A 100%);
+    }
+  }
+
+  html {
+    background-color: var(--surface);
+    color: var(--on-surface);
   }
 
   body {
     font-family: var(--font-sans);
+    background-color: var(--surface);
+    color: var(--on-surface);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    letter-spacing: -0.011em;
     padding-top: env(safe-area-inset-top, 0px);
     padding-bottom: env(safe-area-inset-bottom, 0px);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+  }
+}
+
+/* Exposed Hardware v2 Typography Scale */
+.eh-display-lg {
+  font-family: var(--font-sans);
+  font-size: 44px;
+  font-weight: 700;
+  line-height: 48px;
+  letter-spacing: -1.1px;
+}
+
+@media (min-width: 768px) {
+  .eh-display-lg {
+    font-size: 96px;
+    line-height: 100px;
+    letter-spacing: -2.4px;
+  }
+}
+
+.eh-headline-lg {
+  font-family: var(--font-sans);
+  font-size: 32px;
+  font-weight: 700;
+  line-height: 38px;
+  letter-spacing: -0.6px;
+}
+
+.eh-headline-md {
+  font-family: var(--font-sans);
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 30px;
+  letter-spacing: -0.4px;
+}
+
+.eh-editorial-accent {
+  font-family: var(--font-editorial);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 32px;
+  letter-spacing: -0.2px;
+  font-synthesis: none;
+}
+
+.eh-title-lg {
+  font-family: var(--font-sans);
+  font-size: 18px;
+  font-weight: 600;
+  line-height: 24px;
+  letter-spacing: -0.2px;
+}
+
+.eh-title-md {
+  font-family: var(--font-sans);
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+  letter-spacing: -0.1px;
+}
+
+.eh-body-lg {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 24px;
+  letter-spacing: 0px;
+}
+
+.eh-body-md {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 21px;
+  letter-spacing: 0px;
+}
+
+.eh-body-sm {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 18px;
+  letter-spacing: 0.1px;
+}
+
+.eh-label-lg {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 18px;
+  letter-spacing: 0.1px;
+}
+
+.eh-label-md {
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 16px;
+  letter-spacing: 0.1px;
+}
+
+.eh-label-sm {
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 14px;
+  letter-spacing: 0.1px;
+}
+
+/* Exposed Hardware v2 Focus-Visible Contract */
+.eh-focus-ring:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+/* Z-1 Floating Chrome (strictly 1-2 floating pills max, never full-bleed) */
+.eh-frosted {
+  background-color: var(--frosted-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--outline-control);
+}
+
+.eh-frosted-inverse {
+  background-color: var(--frosted-inverse-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid var(--outline-control);
+}
+
+/* Z-2 Hardware Keycaps & Recessed Wells */
+.eh-keycap-primary {
+  min-height: 44px;
+  background: var(--keycap-primary-gradient);
+  color: var(--on-primary);
+  border: 1px solid #B59000;
+  box-shadow: var(--keycap-primary-bevel);
+  font-weight: 700;
+  transition: transform 160ms var(--ease-tactile-snap), filter 160ms var(--ease-tactile-snap), box-shadow 160ms var(--ease-tactile-snap);
+}
+
+.eh-keycap-primary:hover:not(:disabled) {
+  filter: brightness(1.03);
+}
+
+.eh-keycap-primary:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow: inset 0 1px 2px rgba(10, 10, 10, 0.25);
+}
+
+.eh-keycap-primary:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.eh-keycap {
+  min-height: 44px;
+  background: var(--keycap-gradient);
+  color: var(--on-surface);
+  border: 1px solid var(--outline-control);
+  box-shadow: var(--keycap-bevel);
+  font-weight: 700;
+  transition: transform 160ms var(--ease-tactile-snap), border-color 160ms var(--ease-tactile-snap), background-color 160ms var(--ease-tactile-snap), box-shadow 160ms var(--ease-tactile-snap);
+}
+
+.eh-keycap:hover:not(:disabled) {
+  border-color: var(--outline-strong);
+}
+
+.eh-keycap:active:not(:disabled) {
+  transform: translateY(1.5px);
+  box-shadow: var(--well-inset-shadow);
+}
+
+.eh-keycap:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.eh-keycap-danger {
+  min-height: 44px;
+  background: var(--keycap-danger-gradient);
+  color: var(--on-error);
+  border: 1px solid #8C1111;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.28), inset 0 -1.5px 0 rgba(0, 0, 0, 0.25);
+  font-weight: 700;
+  transition: transform 160ms var(--ease-tactile-snap), filter 160ms var(--ease-tactile-snap);
+}
+
+.eh-keycap-danger:hover:not(:disabled) {
+  filter: brightness(1.06);
+}
+
+.eh-keycap-danger:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
+
+.eh-keycap-danger:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.eh-keycap-ghost {
+  min-height: 44px;
+  color: var(--on-surface-variant);
+  border: 1px solid transparent;
+  font-weight: 700;
+  transition: transform 160ms var(--ease-tactile-snap), background-color 160ms var(--ease-tactile-snap), color 160ms var(--ease-tactile-snap), border-color 160ms var(--ease-tactile-snap);
+}
+
+.eh-keycap-ghost:hover:not(:disabled) {
+  background-color: var(--surface-container);
+  color: var(--on-surface);
+  border-color: var(--outline);
+}
+
+.eh-keycap-ghost:active:not(:disabled) {
+  transform: translateY(1.5px);
+}
+
+.eh-keycap-ghost:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.eh-well {
+  background-color: var(--surface-container-low);
+  color: var(--on-surface);
+  border: 1px solid var(--outline-control);
+  box-shadow: var(--well-inset-shadow);
+  transition: border-color 160ms var(--ease-tactile-snap), background-color 160ms var(--ease-tactile-snap);
+}
+
+.eh-well:focus-within,
+.eh-well:focus-visible {
+  border-color: var(--outline-strong);
+}
+
+.eh-spatial-spring {
+  transition-timing-function: var(--ease-spatial-spring);
+  transition-duration: 360ms;
+}
+
+.eh-surface-exit {
+  transition-timing-function: var(--ease-surface-exit);
+  transition-duration: 140ms;
+}
+
+/* Reduced Motion Contract */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+
+  .eh-keycap-primary:active:not(:disabled),
+  .eh-keycap:active:not(:disabled),
+  .eh-keycap-danger:active:not(:disabled),
+  .eh-keycap-ghost:active:not(:disabled) {
+    transform: none !important;
   }
 }
 
@@ -39,7 +462,7 @@
   height: 100dvh;
 }
 
-/* Custom minimal Apple HIG scrollbar */
+/* Custom minimal scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
   height: 6px;
@@ -50,10 +473,10 @@
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgba(161, 161, 170, 0.35);
+  background: var(--outline);
   border-radius: 9999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: rgba(161, 161, 170, 0.55);
+  background: var(--outline-control);
 }

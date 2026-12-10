@@ -31,17 +31,17 @@ export function GuestAccountToast({
       role="alert"
       aria-live="polite"
       aria-label="Account synchronization prompt"
-      className="fixed bottom-4 right-4 z-50 max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto bg-zinc-900/95 text-zinc-50 backdrop-blur-md rounded-2xl shadow-xl border border-zinc-800 p-3 sm:p-3.5 flex items-center justify-between gap-3 text-xs transition-all duration-200"
+      className="fixed bottom-4 right-4 z-50 max-w-sm sm:max-w-md w-[calc(100%-2rem)] sm:w-auto eh-frosted rounded-lg shadow-xl p-3 sm:p-3.5 flex items-center justify-between gap-3 text-[var(--on-surface)] transition-all duration-150"
     >
       <div className="flex items-center space-x-2.5 min-w-0">
-        <div className="w-6 h-6 rounded-lg bg-zinc-800 flex items-center justify-center shrink-0">
-          <Sparkles className="w-3.5 h-3.5 text-zinc-300" />
+        <div className="w-8 h-8 rounded bg-[var(--primary-container)] text-[var(--on-primary-container)] border border-[var(--outline-control)] flex items-center justify-center shrink-0">
+          <Sparkles className="w-4 h-4" />
         </div>
-        <p className="text-zinc-200 font-normal leading-snug">
+        <p className="eh-body-sm text-[var(--on-surface)] leading-snug">
           {message}
         </p>
       </div>
-      <div className="flex items-center space-x-2 shrink-0">
+      <div className="flex items-center space-x-1.5 shrink-0">
         <button
           type="button"
           id="toast-create-account-btn"
@@ -49,7 +49,7 @@ export function GuestAccountToast({
             onClose();
             onSignUp();
           }}
-          className="px-2.5 py-1.5 rounded-lg bg-white text-zinc-900 font-medium hover:bg-zinc-200 active:bg-zinc-300 transition-colors whitespace-nowrap text-xs cursor-pointer shadow-2xs"
+          className="eh-keycap-primary px-3 rounded eh-label-md whitespace-nowrap cursor-pointer"
         >
           Create Account
         </button>
@@ -58,9 +58,9 @@ export function GuestAccountToast({
           id="toast-dismiss-btn"
           onClick={onClose}
           aria-label="Close notification"
-          className="p-1.5 rounded-md text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800 transition-colors cursor-pointer"
+          className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center cursor-pointer shrink-0"
         >
-          <X className="w-3.5 h-3.5" />
+          <X className="w-4 h-4" />
         </button>
       </div>
     </aside>

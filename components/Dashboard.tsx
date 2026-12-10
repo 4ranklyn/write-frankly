@@ -645,16 +645,16 @@ export function Dashboard({
   }, [entries, searchQuery, selectedMoodFilter]);
 
   return (
-    <div className="flex-1 flex overflow-hidden bg-[#fafafa] relative h-[100dvh] overscroll-y-contain">
-      {/* Sidebar (Left Rail: 280px on desktop, with compact streamlined div heights) */}
+    <div className="flex-1 flex overflow-hidden bg-[var(--surface)] text-[var(--on-surface)] selection:bg-[var(--primary-container)] selection:text-[var(--on-primary-container)] relative h-[100dvh] overscroll-y-contain">
+      {/* Sidebar (Left Rail: hairline-separated surface-container-low, Anti-Card Rule) */}
       <aside
         id="history-sidebar"
-        className={`fixed md:static inset-y-0 left-0 z-20 w-80 lg:w-[280px] shrink-0 bg-zinc-50/90 backdrop-blur-xl border-r border-zinc-200/70 flex flex-col transition-all duration-200 ease-out ${
+        className={`fixed md:static inset-y-0 left-0 z-20 w-80 lg:w-[288px] shrink-0 bg-[var(--surface-container-low)] border-r border-[var(--outline)] flex flex-col transition-transform duration-200 ease-out ${
           sidebarOpen ? 'translate-x-0 md:translate-x-0' : '-translate-x-full md:hidden'
         }`}
       >
-        <div className="px-3 py-1.5 border-b border-zinc-200/50 flex items-center justify-between">
-          <div className="flex items-center space-x-2">
+        <div className="px-3 py-2 border-b border-[var(--outline)] flex items-center justify-between gap-2">
+          <div className="flex items-center space-x-2 min-w-0">
             {onToggleSidebar ? (
               <button
                 id="mobile-sidebar-toggle-btn"
@@ -662,35 +662,31 @@ export function Dashboard({
                 aria-label={sidebarOpen ? 'Collapse journal entries' : 'Expand journal entries'}
                 aria-expanded={sidebarOpen}
                 title={sidebarOpen ? 'Collapse Journal Entries' : 'Expand Journal Entries'}
-                className="w-6 h-6 rounded-lg bg-zinc-900 hover:bg-zinc-800 active:bg-black flex items-center justify-center text-zinc-50 shadow-2xs transition-colors cursor-pointer group"
+                className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -ml-1 rounded flex items-center justify-center cursor-pointer shrink-0"
               >
-                <BookOpen className="w-3.5 h-3.5 text-zinc-100 group-hover:scale-105 transition-transform" />
+                <BookOpen className="w-4 h-4 text-[var(--on-surface)]" />
               </button>
             ) : (
-              <div className="w-6 h-6 rounded-lg bg-zinc-900 flex items-center justify-center text-zinc-50 shadow-2xs">
-                <BookOpen className="w-3.5 h-3.5 text-zinc-100" />
+              <div className="w-8 h-8 rounded bg-[var(--primary)] border border-[#B59000] flex items-center justify-center text-[var(--on-primary)] shrink-0">
+                <BookOpen className="w-4 h-4" />
               </div>
             )}
-            <div className="flex items-baseline">
-              <span className="font-semibold text-zinc-900 text-xs tracking-tight">WriteFrankly</span>
-            </div>
+            <span className="eh-title-md text-[var(--on-surface)] truncate">WriteFrankly</span>
           </div>
-          <div className="flex items-center space-x-1.5">
-            <button
-              id="sidebar-new-entry-btn"
-              onClick={handleCreateNewEntry}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 active:bg-black text-zinc-50 text-xs font-medium transition-all duration-150 shadow-2xs hover:shadow-xs active:scale-[0.98] cursor-pointer"
-              title="Create New Reflection"
-            >
-              <Plus className="w-3.5 h-3.5 text-zinc-300 shrink-0" />
-              <span className="whitespace-nowrap">New Reflection</span>
-            </button>
-          </div>
+          <button
+            id="sidebar-new-entry-btn"
+            onClick={handleCreateNewEntry}
+            className="eh-keycap-primary inline-flex items-center space-x-1.5 px-3 rounded eh-label-md cursor-pointer shrink-0"
+            title="Create New Reflection"
+          >
+            <Plus className="w-4 h-4 shrink-0" />
+            <span className="whitespace-nowrap">New</span>
+          </button>
         </div>
 
-        <div className="px-3 py-1.5 border-b border-zinc-200/50">
+        <div className="px-3 py-2.5 border-b border-[var(--outline)] space-y-2">
           <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1.5" />
+            <Search className="w-4 h-4 text-[var(--on-surface-variant)] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               ref={searchInputRef}
               id="sidebar-search-input"
@@ -698,11 +694,11 @@ export function Dashboard({
               placeholder="Search reflections... (Mod+K)"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-2.5 py-1 rounded-xl bg-zinc-200/50 focus:bg-white border border-transparent focus:border-zinc-300 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-hidden transition-all duration-150"
+              className="w-full min-h-[44px] pl-9 pr-3 rounded eh-well eh-focus-ring eh-body-sm placeholder:text-[var(--on-surface-variant)]"
             />
           </div>
 
-          <div className="flex items-center space-x-1 mt-1.5 overflow-x-auto pb-0.5 scrollbar-none text-[11px]">
+          <div className="flex items-center space-x-1.5 overflow-x-auto pb-0.5 scrollbar-none">
             {[{ value: 'all', label: `All (${entries.length})`, icon: '' }, ...MOODS].map((m) => {
               const active = selectedMoodFilter === m.value;
               return (
@@ -710,33 +706,35 @@ export function Dashboard({
                   key={m.value}
                   id={`filter-mood-${m.value}`}
                   onClick={() => setSelectedMoodFilter(m.value)}
-                  className={`px-2 py-0.5 rounded-full border transition-all duration-150 shrink-0 ${
-                    active ? 'bg-zinc-900 text-zinc-50 border-zinc-900 font-medium' : 'bg-white/80 text-zinc-600 border-zinc-200/80 hover:bg-white'
+                  className={`min-h-[36px] px-2.5 rounded eh-label-sm border transition-colors shrink-0 cursor-pointer eh-focus-ring ${
+                    active
+                      ? 'bg-[var(--primary)] text-[var(--on-primary)] border-[#B59000]'
+                      : 'bg-[var(--surface)] text-[var(--on-surface-variant)] border-[var(--outline-control)] hover:border-[var(--outline-strong)] hover:text-[var(--on-surface)]'
                   }`}
                 >
-                  {m.icon && <span className="mr-0.5">{m.icon}</span>}{m.label}
+                  {m.icon && <span className="mr-1">{m.icon}</span>}
+                  {m.label}
                 </button>
               );
             })}
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1.5">
+        {/* Hairline-separated entry list (Anti-Card Rule) */}
+        <div className="flex-1 overflow-y-auto divide-y divide-[var(--outline)]">
           {filteredEntries.length === 0 ? (
-            <div className="text-center py-10 px-4 text-zinc-400">
-              <div className="w-9 h-9 mx-auto rounded-full bg-zinc-100 flex items-center justify-center mb-2.5">
-                <Compass className="w-4.5 h-4.5 text-zinc-400 stroke-[1.5]" />
-              </div>
-              <p className="text-xs font-semibold text-zinc-700">No reflections found</p>
-              <p className="text-[11px] text-zinc-400 mt-0.5 max-w-[200px] mx-auto">
+            <div className="text-center py-12 px-4 text-[var(--on-surface-variant)]">
+              <Compass className="w-5 h-5 mx-auto mb-2.5 text-[var(--on-surface-variant)] stroke-[1.5]" />
+              <p className="eh-title-md text-[var(--on-surface)]">No reflections found</p>
+              <p className="eh-body-sm text-[var(--on-surface-variant)] mt-1 max-w-[210px] mx-auto">
                 {searchQuery ? 'Try a different search term or filter' : 'Your written thoughts and reflections will appear here'}
               </p>
               {!searchQuery && (
                 <button
                   onClick={handleCreateNewEntry}
-                  className="mt-3 px-3 py-1 rounded-full bg-zinc-900 text-zinc-50 text-xs font-medium hover:bg-zinc-800 transition-colors inline-flex items-center space-x-1 shadow-2xs"
+                  className="mt-4 eh-keycap-primary px-4 rounded eh-label-md inline-flex items-center space-x-1.5 cursor-pointer"
                 >
-                  <Plus className="w-3 h-3" />
+                  <Plus className="w-4 h-4" />
                   <span>Start Reflecting</span>
                 </button>
               )}
@@ -746,91 +744,90 @@ export function Dashboard({
               const isSelected = entry.id === selectedEntryId;
               const moodInfo = MOODS.find((m) => m.value === entry.mood) || MOODS[0];
               return (
-                <div
+                <button
                   key={entry.id}
+                  type="button"
                   id={`entry-item-${entry.id}`}
                   onClick={() => handleSelectEntry(entry)}
-                  className={`group relative p-2.5 rounded-xl border transition-all duration-150 cursor-pointer text-left ${
+                  className={`w-full group relative px-3.5 py-3 transition-colors duration-150 cursor-pointer text-left block eh-focus-ring ${
                     isSelected
-                      ? 'bg-white border-zinc-300 shadow-2xs ring-1 ring-zinc-950/5'
-                      : 'bg-white/40 hover:bg-white/80 border-zinc-200/50 hover:border-zinc-200/90 hover:shadow-2xs'
+                      ? 'bg-[var(--surface-container)] border-l-4 border-l-[var(--primary)] pl-2.5'
+                      : 'bg-transparent hover:bg-[var(--surface-container)]/60'
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className={`text-xs truncate font-medium ${isSelected ? 'text-zinc-950 font-semibold' : 'text-zinc-800'}`}>
+                    <h3 className={`eh-label-lg truncate ${isSelected ? 'text-[var(--on-surface)]' : 'text-[var(--on-surface)]/90 font-semibold'}`}>
                       {entry.title || 'Untitled Reflection'}
                     </h3>
-                    <span id={`entry-timestamp-${entry.id}`} className="text-[10.5px] text-zinc-400 shrink-0 font-normal tabular-nums">
+                    <span id={`entry-timestamp-${entry.id}`} className="eh-label-sm text-[var(--on-surface-variant)] shrink-0 font-normal tabular-nums">
                       {formatDateTime(entry.createdAt)}
                     </span>
                   </div>
-                  <p className="text-[11px] text-zinc-500 truncate mt-1 leading-normal">
+                  <p className="eh-body-sm text-[var(--on-surface-variant)] truncate mt-1">
                     {entry.initialThought || entry.messages[0]?.content || 'Empty reflection...'}
                   </p>
                   <div className="flex items-center justify-between mt-2 flex-wrap gap-1.5">
                     <div className="flex items-center space-x-1.5 flex-wrap gap-1">
-                      <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-700 flex items-center space-x-1">
+                      <span className="eh-label-sm font-normal px-1.5 py-0.5 rounded-sm bg-[var(--surface)] border border-[var(--outline)] text-[var(--on-surface-variant)] flex items-center space-x-1">
                         <span>{moodInfo.icon}</span>
                         <span>{moodInfo.label}</span>
                       </span>
                       {entry.location && (
                         <span
                           id={`entry-location-pill-${entry.id}`}
-                          className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-600 flex items-center space-x-1 max-w-[125px] truncate"
+                          className="eh-label-sm font-normal px-1.5 py-0.5 rounded-sm bg-[var(--surface)] border border-[var(--outline)] text-[var(--on-surface-variant)] flex items-center space-x-1 max-w-[125px] truncate"
                           title={`Location: ${entry.location}`}
                         >
-                          <MapPin className="w-2.5 h-2.5 shrink-0 text-zinc-400" />
+                          <MapPin className="w-2.5 h-2.5 shrink-0 text-[var(--accent)]" />
                           <span className="truncate">{formatDisplayLocation(entry.location)}</span>
                         </span>
                       )}
                       {entry.messages.some(m => m.mode === 'debrief') && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-indigo-50 text-indigo-700 flex items-center space-x-1">
-                          <ClipboardCheck className="w-2.5 h-2.5 text-indigo-500" />
+                        <span className="eh-label-sm px-1.5 py-0.5 rounded-sm bg-[var(--accent-container)] text-[var(--on-accent-container)] flex items-center space-x-1">
+                          <ClipboardCheck className="w-2.5 h-2.5" />
                           <span>Checked in</span>
                         </span>
                       )}
                     </div>
-                    <span className="text-[10px] text-zinc-400 font-medium tabular-nums shrink-0 ml-auto">
+                    <span className="eh-label-sm font-normal text-[var(--on-surface-variant)] tabular-nums shrink-0 ml-auto">
                       {entry.messages.length} {entry.messages.length === 1 ? 'turn' : 'turns'}
                     </span>
                   </div>
-                </div>
+                </button>
               );
             })
           )}
         </div>
 
         {/* Left lower side of app UI: User Profile & Controls */}
-        <div id="sidebar-user-footer" className="p-2 border-t border-zinc-200/60 bg-zinc-100/60 backdrop-blur-xs">
-          <div className="mb-1">
-            <PWAInstallButton variant="sidebar" />
-          </div>
+        <div id="sidebar-user-footer" className="p-2.5 border-t border-[var(--outline)] bg-[var(--surface-container-low)] space-y-2">
+          <PWAInstallButton variant="sidebar" />
 
           {user && !isGuest ? (
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <div className="flex items-center space-x-2 min-w-0">
                 {user.photoURL ? (
-                  <div className="relative w-7 h-7 rounded-full overflow-hidden border border-zinc-200/80 shrink-0">
+                  <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[var(--outline-control)] shrink-0">
                     <Image
                       src={user.photoURL}
                       alt={user.displayName || 'User'}
                       fill
                       priority
-                      sizes="28px"
+                      sizes="32px"
                       referrerPolicy="no-referrer"
                       className="object-cover"
                     />
                   </div>
                 ) : (
-                  <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center text-[11px] font-medium shrink-0">
+                  <div className="w-8 h-8 rounded-full bg-[var(--surface-container)] border border-[var(--outline-control)] text-[var(--on-surface)] flex items-center justify-center eh-label-md shrink-0">
                     {(user.displayName || user.email || 'U')[0].toUpperCase()}
                   </div>
                 )}
                 <div className="min-w-0 text-left">
-                  <p className="text-xs font-medium text-zinc-900 leading-tight truncate">
+                  <p className="eh-label-md text-[var(--on-surface)] leading-tight truncate">
                     {user.displayName || 'Reflector'}
                   </p>
-                  <p className="text-[10px] text-zinc-400 leading-tight truncate">
+                  <p className="eh-label-sm text-[var(--on-surface-variant)] font-normal leading-tight truncate">
                     {user.email}
                   </p>
                 </div>
@@ -841,30 +838,30 @@ export function Dashboard({
                 onClick={signOutUser}
                 title="Sign Out"
                 aria-label="Sign Out"
-                className="p-1 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors shrink-0"
+                className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
               >
-                <LogOut className="w-3.5 h-3.5" />
+                <LogOut className="w-4 h-4" />
               </button>
             </div>
           ) : (
-            <div className="flex items-center justify-between">
-              <div className="flex items-center space-x-1.5">
-                <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
-                <span className="text-xs font-medium text-zinc-600">Guest Mode</span>
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center space-x-2">
+                <span className="w-2 h-2 rounded-full bg-[var(--primary)]" />
+                <span className="eh-label-md text-[var(--on-surface)]">Guest Mode</span>
               </div>
               <button
                 onClick={signInWithGoogle}
-                className="text-[11px] font-medium text-zinc-900 hover:underline px-2 py-0.5 rounded-md bg-white border border-zinc-200 shadow-2xs"
+                className="eh-keycap px-3 rounded eh-label-md cursor-pointer"
               >
                 Sign In
               </button>
             </div>
           )}
 
-          <div className="mt-1 md:hidden">
+          <div className="md:hidden">
             <button
               onClick={onCloseSidebar}
-              className="w-full py-1 rounded-xl bg-zinc-200/70 text-zinc-700 text-xs font-medium hover:bg-zinc-200 transition-colors"
+              className="w-full eh-keycap rounded eh-label-md cursor-pointer"
             >
               Close History
             </button>
@@ -872,18 +869,18 @@ export function Dashboard({
         </div>
       </aside>
 
-      {sidebarOpen && <div onClick={onCloseSidebar} className="fixed inset-0 bg-black/20 backdrop-blur-xs z-10 md:hidden" />}
+      {sidebarOpen && <div onClick={onCloseSidebar} className="fixed inset-0 bg-black/45 z-10 md:hidden" />}
 
-      {/* Main Workspace */}
-      <main className="flex-1 flex flex-col overflow-hidden bg-white">
+      {/* Main Workspace — Z-0 Monochrome Canvas */}
+      <main className="flex-1 flex flex-col overflow-hidden bg-[var(--surface)]">
         {activeEntry ? (
           <>
-            {/* Mobile Viewport Header (48px / h-12, md:hidden) */}
+            {/* Mobile Viewport Header (opaque Z-0 hairline bar, no docked full-bleed glass) */}
             <div
               id="reflection-mobile-bar"
-              className="h-12 px-3 pt-[env(safe-area-inset-top)] bg-white/95 backdrop-blur-xl flex md:hidden items-center justify-between shrink-0 min-w-0 z-10"
+              className="min-h-[52px] px-2 pt-[env(safe-area-inset-top)] bg-[var(--surface)] border-b border-[var(--outline)] flex md:hidden items-center justify-between shrink-0 min-w-0 z-10"
             >
-              <div className="flex items-center space-x-1.5 min-w-0">
+              <div className="flex items-center space-x-1 min-w-0">
                 <button
                   id="mobile-back-to-list-btn"
                   data-alias="mobile-sidebar-toggle-btn"
@@ -895,7 +892,7 @@ export function Dashboard({
                     }
                   }}
                   aria-label="Back to reflections feed"
-                  className="w-11 h-11 -ml-1.5 rounded-xl flex items-center justify-center text-zinc-600 hover:text-zinc-900 active:bg-zinc-100 transition-colors shrink-0 cursor-pointer"
+                  className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                   title="Back to Reflections"
                 >
                   <ArrowLeft className="w-5 h-5" />
@@ -907,28 +904,19 @@ export function Dashboard({
                     className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in ml-1"
                   >
                     {saveStatus === 'saved' && (
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none">✓</span>
+                      <span className="eh-label-sm text-[var(--success)] select-none leading-none">✓ Saved</span>
                     )}
                     {saveStatus === 'saving' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" />
                     )}
                     {saveStatus === 'error' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      <span className="w-2 h-2 rounded-full bg-[var(--error)]" />
                     )}
                   </span>
                 )}
               </div>
 
-              <div className="flex items-center space-x-1.5 shrink-0">
-                <button
-                  type="button"
-                  id="mobile-header-tone-badge"
-                  onClick={() => setIsPersonalitySettingsOpen(true)}
-                  className="px-2 py-0.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-[10px] font-medium border border-zinc-200/80 truncate max-w-[110px] cursor-pointer transition-colors"
-                  title={`Tone: ${getPersonaLabel(preferences.personality)}`}
-                >
-                  {getPersonaLabel(preferences.personality)}
-                </button>
+              <div className="flex items-center space-x-1 shrink-0">
                 {isGuest && (
                   <button
                     type="button"
@@ -936,7 +924,7 @@ export function Dashboard({
                     onClick={() => setIsGuestSheetOpen(true)}
                     aria-label="Local Mode Details"
                     title="Local Mode (Tap for details)"
-                    className="p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 transition-colors cursor-pointer shrink-0"
+                    className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center cursor-pointer shrink-0"
                   >
                     <UserMinus className="w-4 h-4" />
                   </button>
@@ -946,7 +934,7 @@ export function Dashboard({
                   type="button"
                   onClick={() => setMobileMenuOpen(true)}
                   aria-label="Open reflection options"
-                  className="w-11 h-11 -mr-1.5 rounded-xl flex items-center justify-center text-zinc-600 hover:text-zinc-900 active:bg-zinc-100 transition-colors shrink-0 cursor-pointer"
+                  className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                   title="Options"
                 >
                   <MoreVertical className="w-5 h-5" />
@@ -954,10 +942,10 @@ export function Dashboard({
               </div>
             </div>
 
-            {/* Desktop & Tablet Header (hidden md:flex) */}
+            {/* Desktop & Tablet Header (hidden md:flex, opaque Z-0 hairline bar) */}
             <div
               id="reflection-desktop-bar"
-              className="hidden md:flex px-4 sm:px-6 py-2.5 bg-white/80 backdrop-blur-xl flex-col gap-2 shrink-0 min-w-0"
+              className="hidden md:flex px-4 sm:px-6 py-2.5 bg-[var(--surface)] border-b border-[var(--outline)] flex-col gap-1.5 shrink-0 min-w-0"
             >
               <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 shrink-0 min-w-0">
                 <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[200px]">
@@ -968,18 +956,18 @@ export function Dashboard({
                       onClick={onToggleSidebar}
                       aria-label="Expand journal entries"
                       aria-expanded={false}
-                      className="p-1.5 -ml-1 rounded-lg text-zinc-600 hover:bg-zinc-100/80 active:bg-zinc-200/70 transition-colors shrink-0 cursor-pointer"
+                      className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -ml-1 rounded flex items-center justify-center shrink-0 cursor-pointer"
                       title="Expand Journal Entries"
                     >
                       <BookOpen className="w-4 h-4" />
                     </button>
                   )}
-                  <div className="flex items-center gap-1.5 shrink-0">
+                  <div className="flex items-center gap-2 shrink-0">
                     <select
                       id="entry-mood-select"
                       value={activeEntry.mood}
                       onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
-                      className="h-7 text-xs px-2.5 rounded-full border border-zinc-200/80 bg-zinc-50 text-zinc-700 font-medium hover:bg-zinc-100 focus:outline-hidden shrink-0 cursor-pointer transition-colors"
+                      className="min-h-[44px] eh-well eh-focus-ring eh-label-md px-3 rounded shrink-0 cursor-pointer"
                       title="Select mood"
                     >
                       {MOODS.map((m) => (
@@ -995,59 +983,49 @@ export function Dashboard({
                       className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in px-1"
                     >
                       {saveStatus === 'saved' && (
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none" title="Saved">✓</span>
+                        <span className="eh-label-sm text-[var(--success)] select-none leading-none" title="Saved">✓ Saved</span>
                       )}
                       {saveStatus === 'saving' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" title="Saving..." />
+                        <span className="w-2 h-2 rounded-full bg-[var(--primary)] animate-pulse" title="Saving..." />
                       )}
                       {saveStatus === 'error' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title="Error saving" />
+                        <span className="w-2 h-2 rounded-full bg-[var(--error)]" title="Error saving" />
                       )}
                     </span>
                   )}
                 </div>
 
-                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
-                  <button
-                    type="button"
-                    id="desktop-header-tone-badge"
-                    onClick={() => setIsPersonalitySettingsOpen(true)}
-                    className="px-2.5 py-1 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-700 text-xs font-medium border border-zinc-200/80 cursor-pointer transition-colors"
-                    title={`Tone: ${getPersonaLabel(preferences.personality)}`}
-                  >
-                    {getPersonaLabel(preferences.personality)}
-                  </button>
-
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                   {isGuest && (
                     <button
                       type="button"
                       id="guest-mode-trigger-btn"
                       onClick={() => setIsGuestSheetOpen(true)}
-                      className="w-8 h-8 rounded-lg border border-zinc-200/80 text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                      className="eh-keycap w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                       title="Local Mode (Tap for details)"
                       aria-label="Local Mode Details"
                     >
-                      <UserMinus className="w-3.5 h-3.5" />
+                      <UserMinus className="w-4 h-4" />
                     </button>
                   )}
 
                   {isGuest ? (
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         onClick={handleExportMarkdown}
                         title="Download as Markdown (.md)"
                         aria-label="Download as Markdown (.md)"
-                        className="w-8 h-8 rounded-lg border border-zinc-200/80 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                        className="eh-keycap w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                       >
-                        <Download className="w-3.5 h-3.5" />
+                        <Download className="w-4 h-4" />
                       </button>
                       <button
                         onClick={handleCopyExportText}
                         title="Copy Raw Text to Clipboard"
                         aria-label="Copy Raw Text to Clipboard"
-                        className="w-8 h-8 rounded-lg border border-zinc-200/80 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                        className="eh-keycap w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                       >
-                        <Copy className="w-3.5 h-3.5" />
+                        <Copy className="w-4 h-4" />
                       </button>
                     </div>
                   ) : (
@@ -1056,24 +1034,24 @@ export function Dashboard({
                       onClick={handleExportMarkdown}
                       title="Export reflection as Markdown"
                       aria-label="Export reflection as Markdown"
-                      className="w-8 h-8 rounded-lg border border-zinc-200/80 text-zinc-600 hover:bg-zinc-100 hover:text-zinc-900 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                      className="eh-keycap w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 cursor-pointer"
                     >
-                      <Download className="w-3.5 h-3.5" />
+                      <Download className="w-4 h-4" />
                     </button>
                   )}
 
                   {deleteConfirmId === activeEntry.id ? (
-                    <div className="flex items-center gap-1 shrink-0">
+                    <div className="flex items-center gap-1.5 shrink-0">
                       <button
                         id="confirm-delete-btn"
                         onClick={() => handleDeleteEntry(activeEntry.id)}
-                        className="px-2.5 py-1 rounded-full bg-rose-600 hover:bg-rose-700 text-white text-xs font-medium transition-colors cursor-pointer"
+                        className="eh-keycap-danger px-3 rounded eh-label-md cursor-pointer"
                       >
                         Delete
                       </button>
                       <button
                         onClick={() => setDeleteConfirmId(null)}
-                        className="px-2.5 py-1 rounded-full bg-zinc-200 text-zinc-700 text-xs font-medium hover:bg-zinc-300 transition-colors cursor-pointer"
+                        className="eh-keycap px-3 rounded eh-label-md cursor-pointer"
                       >
                         Cancel
                       </button>
@@ -1084,9 +1062,9 @@ export function Dashboard({
                       onClick={() => setDeleteConfirmId(activeEntry.id)}
                       title="Delete reflection"
                       aria-label="Delete reflection"
-                      className="w-8 h-8 rounded-lg border border-zinc-200/80 text-zinc-400 hover:text-rose-600 hover:bg-rose-50 hover:border-rose-200 transition-colors flex items-center justify-center shrink-0 cursor-pointer"
+                      className="eh-keycap w-11 h-11 min-w-[44px] min-h-[44px] rounded text-[var(--on-surface-variant)] hover:text-[var(--error)] hover:border-[var(--error)] flex items-center justify-center shrink-0 cursor-pointer"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Trash2 className="w-4 h-4" />
                     </button>
                   )}
                 </div>
@@ -1095,14 +1073,14 @@ export function Dashboard({
               {/* Subtle Timestamp Indicator */}
               <div
                 id="editor-timestamp-indicator"
-                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-zinc-400 font-normal px-1"
+                className="flex flex-wrap items-center gap-x-2 gap-y-0.5 eh-label-sm font-normal text-[var(--on-surface-variant)]"
               >
                 <span id="created-at-indicator" title={formatDateTime(activeEntry.createdAt)}>
-                  Created at {formatDateTime(activeEntry.createdAt)}
+                  Created {formatDateTime(activeEntry.createdAt)}
                 </span>
-                <span>•</span>
+                <span>&middot;</span>
                 <span id="last-saved-indicator" title={formatDateTime(activeEntry.updatedAt || activeEntry.createdAt)}>
-                  Last saved at {formatTimeOnly(activeEntry.updatedAt || activeEntry.createdAt)}
+                  Saved {formatTimeOnly(activeEntry.updatedAt || activeEntry.createdAt)}
                 </span>
               </div>
             </div>
@@ -1128,10 +1106,10 @@ export function Dashboard({
             {/* Dual-Mode Body: Center Canvas + Desktop Right Rail */}
             <div className="flex-1 flex overflow-hidden min-h-0">
               {/* Center Canvas */}
-              <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white">
-                <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-4 sm:pb-6 space-y-4 sm:space-y-6 bg-[#fafafa] overscroll-y-contain">
+              <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-[var(--surface)]">
+                <div className="flex-1 overflow-y-auto px-4 sm:px-8 pt-6 pb-6 space-y-6 bg-[var(--surface)] overscroll-y-contain">
                   {/* Canvas Single Editable Title */}
-                  <div className="max-w-3xl mx-auto pt-2 pb-1">
+                  <div className="max-w-3xl mx-auto pb-3 border-b border-[var(--outline)]">
                     <input
                       id="entry-title-input"
                       type="text"
@@ -1139,22 +1117,23 @@ export function Dashboard({
                       onChange={(e) => handleUpdateMetadata({ title: e.target.value })}
                       onBlur={flushPendingSync}
                       placeholder="Untitled Reflection"
-                      className="w-full text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 placeholder:text-zinc-300 placeholder:font-semibold bg-transparent border-none outline-none focus:outline-none focus:ring-0 p-0 transition-colors"
+                      className="w-full eh-headline-md text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)]/50 bg-transparent border-none outline-none focus:outline-none focus:ring-0 p-0 eh-focus-ring rounded"
                     />
                   </div>
 
                   {activeEntry.messages.length === 0 ? (
-                    <div className="max-w-2xl mx-auto text-center py-6 sm:py-10 flex flex-col items-center">
-                      <div className="w-9 h-9 rounded-2xl bg-zinc-100 border border-zinc-200/80 text-zinc-700 flex items-center justify-center mb-3 shadow-2xs">
-                        <BookOpen className="w-4 h-4" />
-                      </div>
-                      <h3 className="text-sm sm:text-base font-semibold text-zinc-900 tracking-tight">
-                        Say what you actually think
-                      </h3>
+                    <div className="max-w-3xl mx-auto py-4 sm:py-8">
+                      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                        <div>
+                          <h3 className="eh-title-lg text-[var(--on-surface)]">
+                            Say what you actually think
+                          </h3>
+                          <p className="eh-body-sm text-[var(--on-surface-variant)] mt-1">
+                            Start typing below or pick a prompt for {getPersonaLabel(preferences.personality)}.
+                          </p>
+                        </div>
 
-                      {/* Collapsed starter prompts: unmounted as soon as promptInput has text */}
-                      {promptInput.trim().length === 0 && (
-                        <div className="mt-5 w-full flex flex-col sm:flex-row items-center justify-center gap-2 px-2">
+                        {promptInput.trim().length === 0 && (
                           <button
                             type="button"
                             id="shuffle-prompt-btn"
@@ -1164,27 +1143,29 @@ export function Dashboard({
                               setStarterShuffleIdx(nextIdx);
                               handleSelectStarter(starters[nextIdx]);
                             }}
-                            className="inline-flex items-center space-x-1.5 px-3.5 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-medium border border-zinc-200/80 transition-colors cursor-pointer shadow-2xs shrink-0"
+                            className="eh-keycap inline-flex items-center justify-center space-x-2 px-4 rounded eh-label-md cursor-pointer shrink-0 self-start sm:self-auto"
                             title="Shuffle and load starter prompt"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <Sparkles className="w-4 h-4 text-[var(--primary)] shrink-0" />
                             <span>Shuffle Prompt</span>
                           </button>
+                        )}
+                      </div>
 
-                          <div className="flex items-center gap-1.5 overflow-x-auto max-w-full py-1 scrollbar-none">
-                            {getStartersForPersonality(preferences.personality).map((starter, idx) => (
-                              <button
-                                key={idx}
-                                id={`starter-prompt-btn-${idx}`}
-                                type="button"
-                                onClick={() => handleSelectStarter(starter)}
-                                className="px-3 py-1 rounded-full bg-white border border-zinc-200/80 hover:border-zinc-400 text-zinc-600 hover:text-zinc-900 text-xs whitespace-nowrap transition-all shadow-2xs cursor-pointer truncate max-w-[240px] sm:max-w-[280px]"
-                                title={starter}
-                              >
-                                {starter}
-                              </button>
-                            ))}
-                          </div>
+                      {/* Wrapping Starter Prompt Grid — full readable prompts with zero clipping */}
+                      {promptInput.trim().length === 0 && (
+                        <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-2.5 w-full">
+                          {getStartersForPersonality(preferences.personality).map((starter, idx) => (
+                            <button
+                              key={idx}
+                              id={`starter-prompt-btn-${idx}`}
+                              type="button"
+                              onClick={() => handleSelectStarter(starter)}
+                              className="eh-focus-ring min-h-[44px] px-3.5 py-3 rounded bg-[var(--surface-container-low)] hover:bg-[var(--surface-container)] border border-[var(--outline-control)] hover:border-[var(--outline-strong)] text-[var(--on-surface)] eh-body-md text-left whitespace-normal leading-snug transition-colors cursor-pointer"
+                            >
+                              {starter}
+                            </button>
+                          ))}
                         </div>
                       )}
                     </div>
@@ -1192,27 +1173,31 @@ export function Dashboard({
                     <div className="max-w-3xl mx-auto space-y-5">
                       {activeEntry.messages.map((msg) => (
                         <div key={msg.id} id={`chat-message-${msg.id}`} className={`flex flex-col ${msg.role === 'user' ? 'items-end' : 'items-start'}`}>
-                          <div className="flex items-center space-x-2 mb-1 px-1">
-                            <span className="text-[10px] font-medium text-zinc-400">{msg.role === 'user' ? 'You' : 'WriteFrankly'}</span>
+                          <div className="flex items-center space-x-2 mb-1.5 px-0.5">
+                            <span className="eh-label-sm text-[var(--on-surface-variant)]">
+                              {msg.role === 'user' ? 'You' : 'WriteFrankly'}
+                            </span>
                             {msg.mode && msg.mode !== 'general' && (
-                              <span className="text-[9px] font-medium px-1.5 py-0.2 rounded-full bg-zinc-100 text-zinc-600 border border-zinc-200/60 capitalize">
+                              <span className="eh-label-sm font-normal px-1.5 py-0.5 rounded-sm bg-[var(--surface-container)] text-[var(--on-surface-variant)] border border-[var(--outline)] capitalize">
                                 {msg.mode.replace('_', ' ')}
                               </span>
                             )}
-                            <span className="text-[10px] text-zinc-400">
+                            <span className="eh-label-sm font-normal text-[var(--on-surface-variant)] tabular-nums">
                               {new Date(msg.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                             </span>
                           </div>
 
                           <div
-                            className={`relative group rounded-2xl p-4 text-sm transition-all duration-150 max-w-[92%] sm:max-w-[85%] ${
-                              msg.role === 'user' ? 'bg-zinc-900 text-zinc-50 shadow-2xs rounded-tr-xs' : 'bg-white border border-zinc-200/80 text-zinc-800 shadow-2xs rounded-tl-xs'
+                            className={`relative group rounded p-4 pr-12 eh-body-md max-w-[94%] sm:max-w-[85%] ${
+                              msg.role === 'user'
+                                ? 'bg-[var(--inverse-surface)] text-[var(--inverse-on-surface)]'
+                                : 'bg-[var(--surface-container-low)] border border-[var(--outline)] border-l-2 border-l-[var(--primary)] text-[var(--on-surface)]'
                             }`}
                           >
                             {msg.role === 'user' ? (
-                              <p className="whitespace-pre-wrap leading-relaxed text-[13px]">{msg.content}</p>
+                              <p className="whitespace-pre-wrap leading-relaxed">{msg.content}</p>
                             ) : (
-                              <div className="prose prose-zinc prose-sm max-w-none text-zinc-800 leading-relaxed space-y-2 text-[13px]">
+                              <div className="prose prose-sm dark:prose-invert max-w-none text-[var(--on-surface)] leading-relaxed space-y-2">
                                 <Markdown>{msg.content}</Markdown>
                               </div>
                             )}
@@ -1221,11 +1206,14 @@ export function Dashboard({
                               id={`copy-msg-btn-${msg.id}`}
                               onClick={() => handleCopyMessage(msg.id, msg.content)}
                               title="Copy text"
-                              className={`absolute top-2.5 right-2.5 p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
-                                msg.role === 'user' ? 'text-zinc-400 hover:text-white bg-zinc-800' : 'text-zinc-400 hover:text-zinc-800 bg-zinc-100'
+                              aria-label="Copy message text"
+                              className={`eh-focus-ring absolute top-2 right-2 w-9 h-9 rounded flex items-center justify-center opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity cursor-pointer ${
+                                msg.role === 'user'
+                                  ? 'text-[var(--inverse-on-surface)]/70 hover:text-[var(--inverse-on-surface)] hover:bg-white/10'
+                                  : 'text-[var(--on-surface-variant)] hover:text-[var(--on-surface)] hover:bg-[var(--surface-container)]'
                               }`}
                             >
-                              {copiedMessageId === msg.id ? <Check className="w-3 h-3 text-zinc-300" /> : <Copy className="w-3 h-3" />}
+                              {copiedMessageId === msg.id ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
                             </button>
                           </div>
                         </div>
@@ -1233,9 +1221,9 @@ export function Dashboard({
 
                       {isGenerating && (
                         <div className="flex items-start space-x-2 max-w-[85%]">
-                          <div className="p-3.5 rounded-2xl bg-white border border-zinc-200/80 text-zinc-600 rounded-tl-xs flex items-center space-x-2.5 shadow-2xs">
-                            <RefreshCw className="w-3.5 h-3.5 text-zinc-800 animate-spin" />
-                            <span className="text-xs font-medium text-zinc-700">Thinking frankly...</span>
+                          <div className="px-4 py-3 rounded bg-[var(--surface-container-low)] border border-[var(--outline)] text-[var(--on-surface-variant)] flex items-center space-x-2.5">
+                            <RefreshCw className="w-4 h-4 text-[var(--on-surface)] animate-spin" />
+                            <span className="eh-label-md text-[var(--on-surface)]">Thinking frankly...</span>
                           </div>
                         </div>
                       )}
@@ -1244,32 +1232,32 @@ export function Dashboard({
                   )}
                 </div>
 
-                {/* Input Composer */}
-                <div className="px-4 sm:px-6 py-3 bg-white/95 backdrop-blur-xl shrink-0">
+                {/* Input Composer — Opaque Z-0 hairline surface (no docked full-bleed glass) */}
+                <div className="px-4 sm:px-8 py-3.5 bg-[var(--surface)] border-t border-[var(--outline)] shrink-0">
                   {activeEntry.isFinalized ? (
-                    <div className="max-w-3xl mx-auto flex flex-col items-center justify-center py-5 px-4 space-y-3 text-center bg-emerald-50/50 dark:bg-zinc-900/60 rounded-2xl border border-emerald-200/80 dark:border-emerald-800/60">
-                      <div className="flex items-center space-x-1.5 text-emerald-800 dark:text-emerald-200 bg-emerald-100/70 dark:bg-emerald-950/60 border border-emerald-300 dark:border-emerald-800 px-3 py-1 rounded-full text-xs font-medium">
-                        <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                    <div className="max-w-3xl mx-auto flex flex-col items-center justify-center py-5 px-4 space-y-3 text-center bg-[var(--surface-container-low)] rounded border border-[var(--outline)]">
+                      <div className="flex items-center space-x-1.5 text-[var(--success)] bg-[var(--surface)] border border-[var(--outline-control)] px-3 py-1 rounded-sm eh-label-md">
+                        <CheckCircle2 className="w-4 h-4 text-[var(--success)]" />
                         <span>Reflection saved and finished</span>
                       </div>
-                      <p className="text-xs text-zinc-600 dark:text-zinc-400 max-w-md leading-relaxed">
+                      <p className="eh-body-sm text-[var(--on-surface-variant)] max-w-md">
                         This journal session has been ended and saved securely. You can start a new reflection, view your archive, or debrief with Frankly.
                       </p>
-                      <div className="flex items-center space-x-2 text-[11px] text-zinc-500">
+                      <div className="flex items-center space-x-2 eh-label-sm font-normal text-[var(--on-surface-variant)] tabular-nums">
                         <span id="finalized-word-count">{editorWordCount.words.toLocaleString()} words</span>
-                        <span>•</span>
+                        <span>&middot;</span>
                         <span id="finalized-char-count">{editorWordCount.characters.toLocaleString()} characters</span>
                       </div>
-                      <div className="flex items-center space-x-2 pt-1 flex-wrap justify-center gap-2">
+                      <div className="flex items-center pt-1 flex-wrap justify-center gap-2">
                         <button
                           type="button"
                           id="finalized-new-entry-btn"
                           onClick={handleCreateNewEntry}
-                          className="px-3.5 py-1.5 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-medium transition-colors shadow-2xs inline-flex items-center space-x-1.5 cursor-pointer"
+                          className="eh-keycap-primary px-4 rounded eh-label-md inline-flex items-center space-x-1.5 cursor-pointer"
                           title="Start a new reflection"
                         >
-                          <Plus className="w-3.5 h-3.5" />
-                          <span>+ New Reflection</span>
+                          <Plus className="w-4 h-4" />
+                          <span>New Reflection</span>
                         </button>
                         <button
                           type="button"
@@ -1277,10 +1265,10 @@ export function Dashboard({
                           onClick={() => {
                             if (onToggleSidebar) onToggleSidebar();
                           }}
-                          className="px-3.5 py-1.5 rounded-full bg-white hover:bg-zinc-100 text-zinc-800 text-xs font-medium border border-zinc-200/80 shadow-2xs transition-colors inline-flex items-center space-x-1.5 cursor-pointer"
+                          className="eh-keycap px-4 rounded eh-label-md inline-flex items-center space-x-1.5 cursor-pointer"
                           title="View all reflections"
                         >
-                          <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
+                          <BookOpen className="w-4 h-4 text-[var(--on-surface-variant)]" />
                           <span>My Reflections</span>
                         </button>
                         <button
@@ -1290,30 +1278,33 @@ export function Dashboard({
                             setCheckInTargetEntry(activeEntry);
                             setIsCheckInHubOpen(true);
                           }}
-                          className="px-3.5 py-1.5 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200/80 text-xs font-medium transition-colors inline-flex items-center space-x-1.5 cursor-pointer"
+                          className="eh-keycap px-4 rounded eh-label-md inline-flex items-center space-x-1.5 cursor-pointer"
                           title="Start an AI debrief about this reflection"
                         >
-                          <Sparkles className="w-3.5 h-3.5 text-indigo-600" />
-                          <span>Debrief with Frankly →</span>
+                          <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                          <span>Debrief with Frankly &rarr;</span>
                         </button>
                       </div>
                     </div>
                   ) : (
-                    <div className="max-w-3xl mx-auto flex flex-col space-y-2">
+                    <div className="max-w-3xl mx-auto flex flex-col space-y-2.5">
                       {/* Tone Pop-Up Button hovering just above the chat box */}
-                      <div className="flex items-center justify-between px-0.5">
+                      <div className="flex items-center justify-between">
                         <div className="relative">
                           <button
                             id="chat-tone-popup-btn"
                             type="button"
                             onClick={() => setIsTonePopUpOpen((prev) => !prev)}
-                            className="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full bg-white dark:bg-zinc-800 hover:bg-zinc-50 dark:hover:bg-zinc-700 active:bg-zinc-100 text-zinc-800 dark:text-zinc-200 text-xs font-medium border border-zinc-200/90 dark:border-zinc-700 shadow-2xs transition-all duration-150 cursor-pointer"
+                            className="eh-keycap inline-flex items-center space-x-2 px-3.5 rounded eh-label-md cursor-pointer"
                             title={`Tone: ${getPersonaLabel(preferences.personality)}`}
                             aria-haspopup="true"
                             aria-expanded={isTonePopUpOpen}
                           >
-                            <Sliders className="w-3.5 h-3.5 text-zinc-600 dark:text-zinc-300" />
+                            <Sliders className="w-4 h-4 text-[var(--on-surface-variant)]" />
                             <span>Tone</span>
+                            <span className="eh-label-sm font-normal text-[var(--on-surface-variant)] hidden sm:inline">
+                              &middot; {getPersonaLabel(preferences.personality)}
+                            </span>
                           </button>
 
                           {/* Pop-up Menu hovering directly above the chat box */}
@@ -1325,10 +1316,10 @@ export function Dashboard({
                               />
                               <div
                                 id="chat-tone-popup-menu"
-                                className="absolute bottom-full left-0 mb-2 z-40 w-64 bg-white dark:bg-zinc-900 rounded-2xl border border-zinc-200/90 dark:border-zinc-800 shadow-xl p-2 space-y-1 text-xs animate-in fade-in slide-in-from-bottom-2 duration-150"
+                                className="absolute bottom-full left-0 mb-2 z-40 w-72 bg-[var(--surface)] rounded-lg border border-[var(--outline-control)] shadow-xl overflow-hidden animate-in fade-in slide-in-from-bottom-2 duration-150"
                               >
-                                <div className="px-2.5 py-1.5 flex items-center justify-between border-b border-zinc-100 dark:border-zinc-800">
-                                  <span className="font-semibold text-zinc-900 dark:text-zinc-100 text-xs">Tone</span>
+                                <div className="px-3 py-2 flex items-center justify-between border-b border-[var(--outline)] bg-[var(--surface-container-low)]">
+                                  <span className="eh-label-lg text-[var(--on-surface)]">Tone</span>
                                   <button
                                     type="button"
                                     id="chat-tone-more-settings-btn"
@@ -1336,15 +1327,15 @@ export function Dashboard({
                                       setIsTonePopUpOpen(false);
                                       setIsPersonalitySettingsOpen(true);
                                     }}
-                                    className="text-[10px] text-zinc-500 dark:text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 font-medium flex items-center space-x-1 cursor-pointer"
+                                    className="eh-focus-ring rounded px-2 py-1 eh-label-sm text-[var(--accent)] hover:underline flex items-center space-x-1 cursor-pointer min-h-[36px]"
                                     title="Open tone settings modal"
                                   >
-                                    <Sliders className="w-3 h-3" />
+                                    <Sliders className="w-3.5 h-3.5" />
                                     <span>Customize</span>
                                   </button>
                                 </div>
 
-                                <div className="space-y-0.5 pt-0.5">
+                                <div className="divide-y divide-[var(--outline)]">
                                   {PERSONALITY_OPTIONS.map((opt) => {
                                     const isActive = normalizePersonality(preferences.personality) === opt.id;
                                     return (
@@ -1360,21 +1351,21 @@ export function Dashboard({
                                           setIsTonePopUpOpen(false);
                                           setSaveToastMessage(`Tone set to ${opt.label}`);
                                         }}
-                                        className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer ${
+                                        className={`w-full min-h-[44px] flex items-center justify-between px-3 py-2.5 text-left transition-colors cursor-pointer eh-focus-ring ${
                                           isActive
-                                            ? 'bg-zinc-900 dark:bg-zinc-100 text-white dark:text-zinc-900 font-medium shadow-2xs'
-                                            : 'hover:bg-zinc-100 dark:hover:bg-zinc-800 text-zinc-800 dark:text-zinc-200'
+                                            ? 'bg-[var(--primary)] text-[var(--on-primary)]'
+                                            : 'bg-[var(--surface)] hover:bg-[var(--surface-container-low)] text-[var(--on-surface)]'
                                         }`}
                                       >
                                         <div className="min-w-0 flex-1 pr-2">
-                                          <p className={`text-xs ${isActive ? 'text-white dark:text-zinc-900 font-semibold' : 'text-zinc-900 dark:text-zinc-100 font-medium'}`}>
+                                          <p className="eh-label-md">
                                             {opt.label}
                                           </p>
-                                          <p className={`text-[10px] truncate ${isActive ? 'text-zinc-300 dark:text-zinc-600' : 'text-zinc-400'}`}>
+                                          <p className={`eh-body-sm truncate ${isActive ? 'text-[var(--on-primary)]/80' : 'text-[var(--on-surface-variant)]'}`}>
                                             {opt.tagline}
                                           </p>
                                         </div>
-                                        {isActive && <Check className="w-3.5 h-3.5 text-white dark:text-zinc-900 shrink-0" />}
+                                        {isActive && <Check className="w-4 h-4 text-[var(--on-primary)] shrink-0" />}
                                       </button>
                                     );
                                   })}
@@ -1385,7 +1376,8 @@ export function Dashboard({
                         </div>
                       </div>
 
-                      <div className="relative">
+                      {/* Recessed hardware well for reflection composer */}
+                      <div className="eh-well rounded p-2 flex items-end gap-2">
                         <textarea
                           ref={inputRef}
                           id="reflection-input-textarea"
@@ -1400,7 +1392,7 @@ export function Dashboard({
                             }
                           }}
                           placeholder="What's on your mind? Type to reflect..."
-                          className="w-full rounded-2xl bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none focus:border-none pl-2 pr-12 py-2.5 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all resize-none leading-relaxed"
+                          className="flex-1 bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none px-2 py-1.5 eh-body-md text-[var(--on-surface)] placeholder:text-[var(--on-surface-variant)] resize-none leading-relaxed"
                         />
 
                         <button
@@ -1408,28 +1400,28 @@ export function Dashboard({
                           onClick={() => handleSendPrompt()}
                           disabled={!promptInput.trim() || isGenerating}
                           aria-label="Send reflection to Frankly"
-                          className="absolute right-2.5 bottom-3.5 p-1.5 rounded-full bg-zinc-900 hover:bg-black active:scale-95 text-white disabled:opacity-30 disabled:hover:bg-zinc-900 transition-all duration-150 shadow-2xs cursor-pointer"
+                          className="eh-keycap-primary w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center shrink-0 disabled:opacity-35 cursor-pointer disabled:cursor-not-allowed"
                         >
-                          {isGenerating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
+                          {isGenerating ? <RefreshCw className="w-4 h-4 animate-spin" /> : <Send className="w-4 h-4" />}
                         </button>
                       </div>
-                      
+
                       {/* Editor Footer: Soft Word & Character Count + Save & Finish */}
                       <div id="editor-footer-bar" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-0.5">
-                        <div className="flex items-center flex-wrap gap-2 text-[11px] text-zinc-500">
-                          <span id="editor-word-count" className="font-medium text-zinc-600">
+                        <div className="flex items-center flex-wrap gap-2 eh-label-sm font-normal text-[var(--on-surface-variant)] tabular-nums">
+                          <span id="editor-word-count" className="font-bold text-[var(--on-surface)]">
                             {editorWordCount.words.toLocaleString()} {editorWordCount.words === 1 ? 'word' : 'words'}
                           </span>
-                          <span>•</span>
+                          <span>&middot;</span>
                           <span id="editor-char-count">
                             {editorWordCount.characters.toLocaleString()} {editorWordCount.characters === 1 ? 'character' : 'characters'}
                           </span>
                           {editorWordCount.words > 5000 && (
                             <span
                               id="word-count-limit-indicator"
-                              className="inline-flex items-center space-x-1 text-amber-700 bg-amber-50 border border-amber-200/80 px-2 py-0.5 rounded-full text-[11px] font-medium animate-in fade-in duration-200"
+                              className="inline-flex items-center space-x-1 text-[var(--on-primary-container)] bg-[var(--primary-container)] border border-[var(--outline-control)] px-2 py-0.5 rounded-sm eh-label-sm animate-in fade-in duration-200"
                             >
-                              <AlertCircle className="w-3 h-3 text-amber-600 shrink-0" />
+                              <AlertCircle className="w-3.5 h-3.5 shrink-0" />
                               <span>Approaching optimal reflection length.</span>
                             </span>
                           )}
@@ -1443,10 +1435,10 @@ export function Dashboard({
                               setCheckInTargetEntry(activeEntry);
                               setIsCheckInHubOpen(true);
                             }}
-                            className="px-3.5 py-1.5 rounded-full bg-zinc-100/70 hover:bg-zinc-200/80 backdrop-blur-sm text-zinc-800 text-xs font-medium transition-all border border-zinc-200/60 inline-flex items-center space-x-1.5 cursor-pointer shadow-2xs"
+                            className="eh-keycap px-4 rounded eh-label-md inline-flex items-center space-x-1.5 cursor-pointer"
                             title="Debrief with Frankly"
                           >
-                            <Sparkles className="w-3.5 h-3.5 text-amber-500 shrink-0" />
+                            <Sparkles className="w-4 h-4 text-[var(--accent)] shrink-0" />
                             <span>Debrief</span>
                           </button>
                           <button
@@ -1454,11 +1446,11 @@ export function Dashboard({
                             id="save-and-finish-btn"
                             data-alias="end-and-save-btn"
                             onClick={handleSaveAndFinish}
-                            className="px-4 py-1.5 rounded-full bg-zinc-900 hover:bg-black text-white text-xs font-medium transition-colors shadow-2xs cursor-pointer inline-flex items-center space-x-1.5"
+                            className="eh-keycap-primary px-4 rounded eh-label-md cursor-pointer inline-flex items-center space-x-1.5"
                             title="Commit reflection and finish session"
                           >
-                            <Check className="w-3.5 h-3.5 shrink-0" />
-                            <span>Save & Finish</span>
+                            <Check className="w-4 h-4 shrink-0" />
+                            <span>Save &amp; Finish</span>
                           </button>
                         </div>
                       </div>
@@ -1467,35 +1459,30 @@ export function Dashboard({
                 </div>
               </div>
 
-              {/* Desktop 3rd Column (Right Rail: 300px, visible on xl+ displays) */}
+              {/* Desktop 3rd Column (Hairline-separated Inspector Rail, Anti-Card Rule, deduplicated controls) */}
               <aside
                 id="desktop-right-rail"
-                className="w-[300px] shrink-0 border-l border-zinc-200/70 bg-zinc-50/60 p-4 space-y-4 hidden xl:flex xl:flex-col overflow-y-auto"
+                className="w-[288px] shrink-0 border-l border-[var(--outline)] bg-[var(--surface-container-low)] hidden xl:flex xl:flex-col divide-y divide-[var(--outline)] overflow-y-auto"
               >
                 {/* Tone Posture Summary */}
-                <div className="bg-white rounded-2xl p-3.5 border border-zinc-200/80 shadow-2xs space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-2">
-                      <div className="w-6 h-6 rounded-lg bg-zinc-100 border border-zinc-200 flex items-center justify-center text-zinc-700">
-                        <Sliders className="w-3.5 h-3.5" />
-                      </div>
-                      <span className="text-xs font-semibold text-zinc-900">AI Tone Posture</span>
-                    </div>
+                <div className="p-4 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="eh-label-lg text-[var(--on-surface)]">AI Tone Posture</span>
                     <button
                       type="button"
                       onClick={() => setIsPersonalitySettingsOpen(true)}
-                      className="text-[11px] text-zinc-500 hover:text-zinc-900 font-medium flex items-center space-x-1 cursor-pointer"
+                      className="eh-focus-ring rounded px-2 py-1 eh-label-sm text-[var(--accent)] hover:underline flex items-center space-x-1 cursor-pointer min-h-[36px]"
                       title="Customize Tone"
                     >
-                      <Sliders className="w-3 h-3" />
+                      <Sliders className="w-3.5 h-3.5" />
                       <span>Customize</span>
                     </button>
                   </div>
                   <div>
-                    <h4 className="text-xs font-medium text-zinc-900">
+                    <h4 className="eh-title-md text-[var(--on-surface)]">
                       {getPersonaLabel(preferences.personality)}
                     </h4>
-                    <p className="text-[11px] text-zinc-500 mt-0.5 leading-relaxed">
+                    <p className="eh-body-sm text-[var(--on-surface-variant)] mt-1">
                       {preferences.personality === 'warm_confidant'
                         ? 'Empathetic, non-judgmental space for emotional clarity and unconditional support.'
                         : preferences.personality === 'objective_challenger'
@@ -1505,59 +1492,44 @@ export function Dashboard({
                   </div>
                 </div>
 
-                {/* Metadata Inspector */}
-                <div className="bg-white rounded-2xl p-3.5 border border-zinc-200/80 shadow-2xs space-y-3">
-                  <span className="text-xs font-semibold text-zinc-900 block">Reflection Metadata</span>
-                  <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 text-[11px]">Current Mood</span>
-                      <select
-                        value={activeEntry.mood}
-                        onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
-                        className="text-xs px-2 py-0.5 rounded-lg border border-zinc-200 bg-zinc-50 text-zinc-800 font-medium cursor-pointer"
-                      >
-                        {MOODS.map((m) => (
-                          <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
-                        ))}
-                      </select>
+                {/* Read-only Telemetry Inspector (Mood & Location live once in header) */}
+                <div className="p-4 space-y-3">
+                  <span className="eh-label-lg text-[var(--on-surface)] block">Telemetry</span>
+                  <dl className="space-y-2 eh-body-sm">
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--on-surface-variant)]">Volume</dt>
+                      <dd className="eh-label-sm text-[var(--on-surface)] tabular-nums">
+                        {editorWordCount.words.toLocaleString()} words &middot; {editorWordCount.characters.toLocaleString()} chars
+                      </dd>
                     </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 text-[11px]">Location</span>
-                      <LocationTag value={effectiveLocation} onChange={handleLocationChange} />
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--on-surface-variant)]">Turns</dt>
+                      <dd className="eh-label-sm text-[var(--on-surface)] tabular-nums">
+                        {activeEntry.messages.length}
+                      </dd>
                     </div>
-
-                    <div className="flex items-center justify-between pt-1 border-t border-zinc-100">
-                      <span className="text-zinc-500 text-[11px]">Volume</span>
-                      <span className="font-medium text-zinc-700 text-[11px]">
-                        {editorWordCount.words.toLocaleString()} words • {editorWordCount.characters.toLocaleString()} chars
-                      </span>
-                    </div>
-
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 text-[11px]">Created</span>
-                      <span className="text-zinc-500 text-[11px] truncate max-w-[140px]" title={formatDateTime(activeEntry.createdAt)}>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--on-surface-variant)]">Created</dt>
+                      <dd className="text-[var(--on-surface-variant)] truncate max-w-[150px] tabular-nums" title={formatDateTime(activeEntry.createdAt)}>
                         {formatDateTime(activeEntry.createdAt)}
-                      </span>
+                      </dd>
                     </div>
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 text-[11px]">Last Saved</span>
-                      <span className="text-zinc-500 text-[11px] truncate max-w-[140px]" title={formatDateTime(activeEntry.updatedAt || activeEntry.createdAt)}>
+                    <div className="flex items-center justify-between gap-2">
+                      <dt className="text-[var(--on-surface-variant)]">Last Saved</dt>
+                      <dd className="text-[var(--on-surface-variant)] truncate max-w-[150px] tabular-nums" title={formatDateTime(activeEntry.updatedAt || activeEntry.createdAt)}>
                         {formatTimeOnly(activeEntry.updatedAt || activeEntry.createdAt)}
-                      </span>
+                      </dd>
                     </div>
-                  </div>
+                  </dl>
                 </div>
 
-                {/* Debrief Trigger Card */}
-                <div className="bg-gradient-to-br from-indigo-50/80 to-purple-50/50 rounded-2xl p-3.5 border border-indigo-100/90 shadow-2xs space-y-2.5">
+                {/* Holistic Debrief Action */}
+                <div className="p-4 space-y-3">
                   <div className="flex items-center space-x-2">
-                    <div className="w-6 h-6 rounded-lg bg-indigo-100 text-indigo-700 flex items-center justify-center">
-                      <Sparkles className="w-3.5 h-3.5" />
-                    </div>
-                    <span className="text-xs font-semibold text-zinc-900">Holistic Debrief</span>
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
+                    <span className="eh-label-lg text-[var(--on-surface)]">Holistic Debrief</span>
                   </div>
-                  <p className="text-[11px] text-zinc-600 leading-relaxed">
+                  <p className="eh-body-sm text-[var(--on-surface-variant)]">
                     Ready to synthesize? Unpack tensions, examine cognitive patterns, or find clarity with Frankly.
                   </p>
                   <button
@@ -1568,9 +1540,9 @@ export function Dashboard({
                       setCheckInTargetEntry(activeEntry);
                       setIsCheckInHubOpen(true);
                     }}
-                    className="w-full py-2 px-3 rounded-xl bg-zinc-900 hover:bg-black text-zinc-50 text-xs font-medium transition-colors flex items-center justify-center space-x-1.5 shadow-2xs cursor-pointer"
+                    className="w-full eh-keycap px-4 rounded eh-label-md flex items-center justify-center space-x-2 cursor-pointer"
                   >
-                    <Sparkles className="w-3.5 h-3.5 text-zinc-300" />
+                    <Sparkles className="w-4 h-4 text-[var(--accent)]" />
                     <span>Debrief with Frankly</span>
                   </button>
                 </div>
@@ -1578,9 +1550,9 @@ export function Dashboard({
             </div>
           </>
         ) : (
-          <div className="flex-1 flex flex-col bg-[#fafafa]">
-            {/* Top Toolbar in Empty State */}
-            <div className="h-12 md:h-14 pt-[env(safe-area-inset-top)] px-4 sm:px-6 border-b border-zinc-200/60 bg-white/80 backdrop-blur-xl flex items-center justify-between shrink-0">
+          <div className="flex-1 flex flex-col bg-[var(--surface)]">
+            {/* Top Toolbar in Empty State (opaque Z-0 hairline bar) */}
+            <div className="min-h-[56px] pt-[env(safe-area-inset-top)] px-4 sm:px-6 border-b border-[var(--outline)] bg-[var(--surface)] flex items-center justify-between shrink-0">
               <div className="flex items-center space-x-2">
                 {onToggleSidebar && (
                   <button
@@ -1588,17 +1560,13 @@ export function Dashboard({
                     onClick={onToggleSidebar}
                     aria-label={sidebarOpen ? 'Collapse journal entries' : 'Expand journal entries'}
                     aria-expanded={sidebarOpen}
-                    className={`p-1.5 rounded-lg transition-colors cursor-pointer ${
-                      sidebarOpen
-                        ? 'text-zinc-900 bg-zinc-100 hover:bg-zinc-200/70'
-                        : 'text-zinc-600 hover:bg-zinc-100/80 active:bg-zinc-200/70'
-                    }`}
+                    className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -ml-1 rounded flex items-center justify-center cursor-pointer"
                     title={sidebarOpen ? 'Collapse Journal Entries' : 'Expand Journal Entries'}
                   >
-                    <BookOpen className="w-4 h-4" />
+                    <BookOpen className="w-4 h-4 text-[var(--on-surface)]" />
                   </button>
                 )}
-                <span className="text-xs font-medium text-zinc-500">My Reflections</span>
+                <span className="eh-label-lg text-[var(--on-surface-variant)]">My Reflections</span>
               </div>
               <button
                 id="empty-checkin-hub-btn"
@@ -1607,31 +1575,28 @@ export function Dashboard({
                   setCheckInTargetEntry(null);
                   setIsCheckInHubOpen(true);
                 }}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 text-zinc-800 text-xs font-medium transition-all duration-200 border border-zinc-200/80 cursor-pointer shadow-2xs"
+                className="eh-keycap inline-flex items-center space-x-2 px-3.5 rounded eh-label-md cursor-pointer"
                 title="Open My Reflections & Debrief"
               >
-                <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
-                <span>My Reflections & Debrief</span>
+                <BookOpen className="w-4 h-4 text-[var(--on-surface-variant)]" />
+                <span>My Reflections &amp; Debrief</span>
               </button>
             </div>
 
             <div className="flex-1 flex items-center justify-center p-6 text-center">
-              <div className="max-w-sm">
-                <div className="w-10 h-10 rounded-2xl bg-zinc-100 text-zinc-800 flex items-center justify-center mx-auto mb-3.5 border border-zinc-200/70">
-                  <BookOpen className="w-5 h-5" />
-                </div>
-                <h2 className="text-base font-semibold text-zinc-900">Welcome to WriteFrankly</h2>
-                <p className="text-xs text-zinc-500 mt-1.5 leading-relaxed">
-                  Select an entry from your journal history, start a new reflection, or open My Reflections & Debrief for a holistic debrief.
+              <div className="max-w-md space-y-3">
+                <h2 className="eh-headline-md text-[var(--on-surface)]">Welcome to WriteFrankly</h2>
+                <p className="eh-body-md text-[var(--on-surface-variant)]">
+                  Select an entry from your journal history, start a new reflection, or open My Reflections &amp; Debrief for a holistic debrief.
                 </p>
-                <div className="mt-5 flex items-center justify-center space-x-2.5">
+                <div className="pt-3 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-2.5">
                   <button
                     id="empty-state-new-entry-btn"
                     onClick={handleCreateNewEntry}
-                    className="inline-flex items-center justify-center space-x-2 px-5 py-2.5 min-h-[44px] rounded-full bg-zinc-900 hover:bg-zinc-800 active:bg-black dark:bg-zinc-100 dark:hover:bg-zinc-200 text-white dark:text-zinc-900 text-xs sm:text-sm font-semibold tracking-tight shadow-xs hover:shadow-sm active:scale-[0.98] transition-all duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-zinc-900 cursor-pointer select-none"
+                    className="eh-keycap-primary inline-flex items-center justify-center space-x-2 px-5 rounded eh-label-lg cursor-pointer select-none"
                     title="Start a new reflection"
                   >
-                    <Plus className="w-4 h-4 stroke-[2.25] text-zinc-100 dark:text-zinc-900 shrink-0" />
+                    <Plus className="w-4 h-4 shrink-0" />
                     <span>New Reflection</span>
                   </button>
                   <button
@@ -1641,10 +1606,10 @@ export function Dashboard({
                       setCheckInTargetEntry(null);
                       setIsCheckInHubOpen(true);
                     }}
-                    className="inline-flex items-center space-x-1.5 px-3.5 py-2 rounded-full bg-white hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 text-xs font-medium border border-zinc-200/80 shadow-2xs transition-all duration-200 cursor-pointer"
+                    className="eh-keycap inline-flex items-center justify-center space-x-2 px-4 rounded eh-label-lg cursor-pointer"
                     title="View past debriefs and reflections"
                   >
-                    <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
+                    <BookOpen className="w-4 h-4 text-[var(--on-surface-variant)]" />
                     <span>Past Reflections</span>
                   </button>
                 </div>
@@ -1666,23 +1631,23 @@ export function Dashboard({
         variant="bottom-sheet"
         overlayClassName="md:hidden transition-opacity"
         contentId="mobile-overflow-sheet"
-        contentClassName="bg-white rounded-t-3xl shadow-2xl border-t border-zinc-200 p-4 space-y-4 max-h-[85vh] overflow-y-auto"
+        contentClassName="bg-[var(--surface)] text-[var(--on-surface)] rounded-t-xl shadow-2xl border-t border-[var(--outline-control)] p-4 space-y-4 max-h-[85vh] overflow-y-auto"
       >
         {activeEntry && (
           <>
             {/* Pull / Drag Indicator */}
-            <div className="w-10 h-1 rounded-full bg-zinc-300 mx-auto -mt-1 mb-2" />
+            <div className="w-10 h-1 rounded-full bg-[var(--outline-control)] mx-auto -mt-1 mb-2" />
 
             {/* Sheet Header */}
-            <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
+            <div className="flex items-center justify-between pb-3 border-b border-[var(--outline)] gap-2">
               <div className="min-w-0">
                 <ModalDialogTitle asChild>
-                  <h3 className="text-sm font-semibold text-zinc-900 truncate">
+                  <h3 className="eh-title-md text-[var(--on-surface)] truncate">
                     {activeEntry.title || 'Untitled Reflection'}
                   </h3>
                 </ModalDialogTitle>
                 <ModalDialogDescription asChild>
-                  <p className="text-[11px] text-zinc-400">Reflection Options</p>
+                  <p className="eh-body-sm text-[var(--on-surface-variant)]">Reflection Options</p>
                 </ModalDialogDescription>
               </div>
               <button
@@ -1692,24 +1657,24 @@ export function Dashboard({
                   setDeleteConfirmId(null);
                 }}
                 aria-label="Close options"
-                className="w-10 h-10 -mr-2 rounded-xl flex items-center justify-center text-zinc-400 hover:text-zinc-700 active:bg-zinc-100 transition-colors cursor-pointer"
+                className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -mr-1 rounded flex items-center justify-center cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
             </div>
 
             {/* Sheet Controls */}
-            <div className="space-y-3 text-xs">
+            <div className="space-y-3.5">
               {/* Mood Picker */}
               <div>
-                <label htmlFor="mobile-entry-mood-select" className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <label htmlFor="mobile-entry-mood-select" className="block eh-label-md text-[var(--on-surface-variant)] mb-1.5">
                   Mood
                 </label>
                 <select
                   id="mobile-entry-mood-select"
                   value={activeEntry.mood}
                   onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
-                  className="w-full text-xs px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 text-zinc-800 font-medium focus:outline-hidden cursor-pointer"
+                  className="w-full min-h-[44px] eh-well eh-focus-ring eh-body-md px-3 rounded cursor-pointer"
                 >
                   {MOODS.map((m) => (
                     <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
@@ -1719,7 +1684,7 @@ export function Dashboard({
 
               {/* Location Tag */}
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <label className="block eh-label-md text-[var(--on-surface-variant)] mb-1.5">
                   Location
                 </label>
                 <div className="flex items-center">
@@ -1729,7 +1694,7 @@ export function Dashboard({
 
               {/* AI Personality Setting */}
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <label className="block eh-label-md text-[var(--on-surface-variant)] mb-1.5">
                   AI Personality
                 </label>
                 <button
@@ -1739,13 +1704,13 @@ export function Dashboard({
                     setMobileMenuOpen(false);
                     setIsPersonalitySettingsOpen(true);
                   }}
-                  className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 font-medium transition-colors cursor-pointer"
+                  className="w-full eh-keycap flex items-center justify-between px-3.5 rounded eh-label-md cursor-pointer"
                 >
                   <div className="flex items-center space-x-2">
-                    <Sliders className="w-3.5 h-3.5 text-zinc-500" />
+                    <Sliders className="w-4 h-4 text-[var(--on-surface-variant)]" />
                     <span>{getPersonaLabel(preferences.personality)}</span>
                   </div>
-                  <Sliders className="w-3.5 h-3.5 text-zinc-400" />
+                  <span className="eh-label-sm text-[var(--accent)]">Change</span>
                 </button>
               </div>
 
@@ -1759,9 +1724,9 @@ export function Dashboard({
                   setCheckInTargetEntry(activeEntry);
                   setIsCheckInHubOpen(true);
                 }}
-                className="w-full flex items-center justify-center space-x-2 py-2.5 px-3 rounded-xl bg-zinc-900 text-white font-medium hover:bg-zinc-800 transition-colors shadow-2xs cursor-pointer"
+                className="w-full eh-keycap-primary flex items-center justify-center space-x-2 px-4 rounded eh-label-lg cursor-pointer"
               >
-                <Sparkles className="w-4 h-4 text-zinc-300" />
+                <Sparkles className="w-4 h-4" />
                 <span>Debrief with Frankly</span>
               </button>
 
@@ -1774,9 +1739,9 @@ export function Dashboard({
                     handleExportMarkdown();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 font-medium transition-colors cursor-pointer"
+                  className="eh-keycap flex items-center justify-center space-x-1.5 px-3 rounded eh-label-md cursor-pointer"
                 >
-                  <Download className="w-3.5 h-3.5 text-zinc-500" />
+                  <Download className="w-4 h-4 text-[var(--on-surface-variant)]" />
                   <span>Export .md</span>
                 </button>
                 <button
@@ -1786,15 +1751,15 @@ export function Dashboard({
                     handleCopyExportText();
                     setMobileMenuOpen(false);
                   }}
-                  className="flex items-center justify-center space-x-1.5 py-2 px-3 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-700 font-medium transition-colors cursor-pointer"
+                  className="eh-keycap flex items-center justify-center space-x-1.5 px-3 rounded eh-label-md cursor-pointer"
                 >
-                  <Copy className="w-3.5 h-3.5 text-zinc-500" />
+                  <Copy className="w-4 h-4 text-[var(--on-surface-variant)]" />
                   <span>Copy Text</span>
                 </button>
               </div>
 
               {/* Delete Entry */}
-              <div className="pt-2 border-t border-zinc-100">
+              <div className="pt-3 border-t border-[var(--outline)]">
                 {deleteConfirmId === activeEntry.id ? (
                   <div className="flex items-center space-x-2">
                     <button
@@ -1804,14 +1769,14 @@ export function Dashboard({
                         handleDeleteEntry(activeEntry.id);
                         setMobileMenuOpen(false);
                       }}
-                      className="flex-1 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-medium transition-colors text-center cursor-pointer"
+                      className="flex-1 eh-keycap-danger rounded eh-label-lg text-center cursor-pointer"
                     >
                       Confirm Delete
                     </button>
                     <button
                       type="button"
                       onClick={() => setDeleteConfirmId(null)}
-                      className="px-4 py-2 rounded-xl bg-zinc-100 hover:bg-zinc-200 text-zinc-700 font-medium transition-colors cursor-pointer"
+                      className="eh-keycap px-4 rounded eh-label-lg cursor-pointer"
                     >
                       Cancel
                     </button>
@@ -1821,9 +1786,9 @@ export function Dashboard({
                     type="button"
                     id="mobile-sheet-delete-btn"
                     onClick={() => setDeleteConfirmId(activeEntry.id)}
-                    className="w-full flex items-center justify-center space-x-1.5 py-2 rounded-xl border border-rose-200 text-rose-600 hover:bg-rose-50 transition-colors font-medium cursor-pointer"
+                    className="w-full eh-keycap flex items-center justify-center space-x-2 rounded border-[var(--error)] text-[var(--error)] eh-label-lg cursor-pointer"
                   >
-                    <Trash2 className="w-3.5 h-3.5 text-rose-500" />
+                    <Trash2 className="w-4 h-4" />
                     <span>Delete Reflection</span>
                   </button>
                 )}

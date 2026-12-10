@@ -46,14 +46,14 @@ export function PWAInstallButton({
           id="pwa-install-sidebar-btn"
           type="button"
           onClick={handleInstallClick}
-          className={`w-full px-2.5 py-1.5 rounded-xl border border-zinc-200/80 bg-white hover:bg-zinc-50 text-zinc-700 hover:text-zinc-900 text-xs font-medium flex items-center justify-between transition-colors shadow-2xs cursor-pointer ${className}`}
+          className={`w-full eh-keycap px-3 rounded eh-label-lg flex items-center justify-between cursor-pointer ${className}`}
           title="Install Frankly as a standalone app"
         >
           <div className="flex items-center space-x-2">
-            <Download className="w-3.5 h-3.5 text-zinc-700" />
+            <Download className="w-4 h-4" />
             <span>Install App</span>
           </div>
-          <span className="text-[10px] text-zinc-400 font-normal">PWA</span>
+          <span className="eh-label-sm text-[var(--on-surface-variant)] font-normal">PWA</span>
         </button>
       )}
 
@@ -62,9 +62,9 @@ export function PWAInstallButton({
           id="pwa-install-pill-btn"
           type="button"
           onClick={handleInstallClick}
-          className={`px-3 py-1.5 rounded-full border border-zinc-200/90 hover:border-zinc-300 bg-white hover:bg-zinc-50 text-zinc-800 text-xs font-medium flex items-center space-x-1.5 shadow-2xs transition-all cursor-pointer shrink-0 ${className}`}
+          className={`eh-keycap px-4 rounded eh-label-lg flex items-center space-x-2 cursor-pointer shrink-0 ${className}`}
         >
-          <Download className="w-3.5 h-3.5 text-zinc-600" />
+          <Download className="w-4 h-4" />
           <span>Install Frankly</span>
         </button>
       )}
@@ -74,7 +74,7 @@ export function PWAInstallButton({
           id="pwa-install-minimal-btn"
           type="button"
           onClick={handleInstallClick}
-          className={`p-1.5 rounded-lg text-zinc-500 hover:text-zinc-900 hover:bg-zinc-100 transition-colors cursor-pointer ${className}`}
+          className={`eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center cursor-pointer ${className}`}
           title="Install Write Frankly"
           aria-label="Install Write Frankly App"
         >
@@ -89,19 +89,19 @@ export function PWAInstallButton({
         variant="center"
         contentId="pwa-ios-instructions-modal"
         overlayClassName="items-end sm:items-center p-4 transition-opacity"
-        contentClassName="max-w-sm rounded-2xl bg-white p-5 shadow-2xl border border-zinc-200/80 text-left relative"
+        contentClassName="max-w-sm rounded-lg bg-[var(--surface)] text-[var(--on-surface)] p-5 shadow-2xl border border-[var(--outline-control)] text-left relative"
       >
-        <div className="flex items-start justify-between pb-3 border-b border-zinc-100">
+        <div className="flex items-start justify-between pb-3 border-b border-[var(--outline)] gap-2">
           <div className="flex items-center space-x-2.5">
-            <div className="w-9 h-9 rounded-xl bg-zinc-900 text-white flex items-center justify-center font-bold text-sm shadow-2xs">
+            <div className="w-9 h-9 rounded bg-[var(--primary)] text-[var(--on-primary)] border border-[#B59000] flex items-center justify-center font-bold text-sm shrink-0">
               F
             </div>
             <div>
               <ModalDialogTitle asChild>
-                <h3 className="text-sm font-semibold text-zinc-900">Install Frankly</h3>
+                <h3 className="eh-title-md text-[var(--on-surface)]">Install Frankly</h3>
               </ModalDialogTitle>
               <ModalDialogDescription asChild>
-                <p className="text-[11px] text-zinc-500">Add to iPhone or iPad Home Screen</p>
+                <p className="eh-body-sm text-[var(--on-surface-variant)]">Add to iPhone or iPad Home Screen</p>
               </ModalDialogDescription>
             </div>
           </div>
@@ -109,37 +109,37 @@ export function PWAInstallButton({
             type="button"
             onClick={() => setShowIOSModal(false)}
             aria-label="Close install instructions"
-            className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 cursor-pointer"
+            className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] -mt-1 -mr-1 rounded flex items-center justify-center cursor-pointer shrink-0"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="py-4 space-y-3.5 text-xs text-zinc-600">
+        <div className="py-4 space-y-3.5 eh-body-md text-[var(--on-surface-variant)]">
           <div className="flex items-start space-x-3">
-            <div className="w-6 h-6 rounded-lg bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0 font-medium text-[11px]">
+            <div className="w-6 h-6 rounded-sm bg-[var(--surface-container)] border border-[var(--outline)] text-[var(--on-surface)] flex items-center justify-center shrink-0 eh-label-sm">
               1
             </div>
             <div className="leading-relaxed">
-              Tap the <strong className="text-zinc-900 font-semibold">Share</strong> button <Share className="w-3.5 h-3.5 inline-block text-zinc-800 -mt-0.5" /> in the Safari toolbar at the bottom of the screen.
+              Tap the <strong className="text-[var(--on-surface)] font-semibold">Share</strong> button <Share className="w-3.5 h-3.5 inline-block text-[var(--on-surface)] -mt-0.5" /> in the Safari toolbar at the bottom of the screen.
             </div>
           </div>
 
           <div className="flex items-start space-x-3">
-            <div className="w-6 h-6 rounded-lg bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0 font-medium text-[11px]">
+            <div className="w-6 h-6 rounded-sm bg-[var(--surface-container)] border border-[var(--outline)] text-[var(--on-surface)] flex items-center justify-center shrink-0 eh-label-sm">
               2
             </div>
             <div className="leading-relaxed">
-              Scroll down the menu and tap <strong className="text-zinc-900 font-semibold">Add to Home Screen</strong> <PlusSquare className="w-3.5 h-3.5 inline-block text-zinc-800 -mt-0.5" />.
+              Scroll down the menu and tap <strong className="text-[var(--on-surface)] font-semibold">Add to Home Screen</strong> <PlusSquare className="w-3.5 h-3.5 inline-block text-[var(--on-surface)] -mt-0.5" />.
             </div>
           </div>
 
           <div className="flex items-start space-x-3">
-            <div className="w-6 h-6 rounded-lg bg-zinc-100 text-zinc-700 flex items-center justify-center shrink-0 font-medium text-[11px]">
+            <div className="w-6 h-6 rounded-sm bg-[var(--surface-container)] border border-[var(--outline)] text-[var(--on-surface)] flex items-center justify-center shrink-0 eh-label-sm">
               3
             </div>
             <div className="leading-relaxed">
-              Tap <strong className="text-zinc-900 font-semibold">Add</strong> in the top right corner to launch Frankly in standalone fullscreen mode.
+              Tap <strong className="text-[var(--on-surface)] font-semibold">Add</strong> in the top right corner to launch Frankly in standalone fullscreen mode.
             </div>
           </div>
         </div>
@@ -147,7 +147,7 @@ export function PWAInstallButton({
         <button
           type="button"
           onClick={() => setShowIOSModal(false)}
-          className="w-full py-2.5 rounded-xl bg-zinc-900 text-white font-medium text-xs hover:bg-zinc-800 transition-colors shadow-2xs cursor-pointer"
+          className="w-full eh-keycap-primary rounded eh-label-lg cursor-pointer"
         >
           Got it
         </button>

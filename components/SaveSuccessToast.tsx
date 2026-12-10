@@ -29,9 +29,9 @@ export function SaveSuccessToast({
       role="status"
       aria-live="polite"
       onClick={onClose}
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 bg-zinc-900/90 dark:bg-zinc-100/95 text-zinc-100 dark:text-zinc-900 border border-zinc-800 dark:border-zinc-200/80 px-4 py-2 rounded-full shadow-lg backdrop-blur-md flex items-center gap-2 text-xs sm:text-sm font-medium transition-all duration-200 cursor-pointer animate-in fade-in slide-in-from-bottom-3 select-none"
+      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 eh-frosted text-[var(--on-surface)] pl-4 pr-1.5 py-1 rounded-full shadow-lg flex items-center gap-2 eh-label-lg transition-all duration-150 cursor-pointer animate-in fade-in slide-in-from-bottom-3 select-none"
     >
-      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 dark:text-emerald-600 shrink-0" />
+      <CheckCircle2 className="w-4 h-4 text-[var(--success)] shrink-0" />
       <span className="truncate max-w-[240px] sm:max-w-xs">{message}</span>
       <button
         type="button"
@@ -41,9 +41,9 @@ export function SaveSuccessToast({
           onClose();
         }}
         aria-label="Dismiss notification"
-        className="p-0.5 -mr-1 rounded-full text-zinc-400 hover:text-zinc-200 dark:hover:text-zinc-800 transition-colors cursor-pointer"
+        className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded-full flex items-center justify-center cursor-pointer shrink-0"
       >
-        <X className="w-3 h-3" />
+        <X className="w-3.5 h-3.5" />
       </button>
     </div>
   );

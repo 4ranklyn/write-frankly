@@ -17,7 +17,7 @@ export function Navbar({ onNewEntry, onToggleSidebar, onOpenCheckInHub }: Navbar
   return (
     <header
       id="main-navbar"
-      className="h-12 md:h-14 pt-[env(safe-area-inset-top)] bg-white/80 backdrop-blur-xl sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between transition-all duration-200"
+      className="min-h-[56px] pt-[env(safe-area-inset-top)] bg-[var(--surface)] border-b border-[var(--outline)] sticky top-0 z-30 px-3 sm:px-6 flex items-center justify-between"
     >
       <div className="flex items-center space-x-3">
         {onToggleSidebar && (
@@ -26,32 +26,32 @@ export function Navbar({ onNewEntry, onToggleSidebar, onOpenCheckInHub }: Navbar
             onClick={onToggleSidebar}
             aria-label="Toggle journal entries"
             title="Journal Entries"
-            className="md:hidden p-1.5 rounded-lg text-zinc-600 hover:bg-zinc-100/80 active:bg-zinc-200/70 transition-colors"
+            className="md:hidden eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center cursor-pointer"
           >
             <BookOpen className="w-4 h-4" />
           </button>
         )}
         <div className="flex items-center space-x-2.5">
-          <div className="w-7 h-7 rounded-lg bg-zinc-900 flex items-center justify-center text-zinc-50 shadow-2xs">
-            <BookOpen className="w-3.5 h-3.5 text-zinc-100" />
+          <div className="w-8 h-8 rounded bg-[var(--primary)] text-[var(--on-primary)] border border-[#B59000] flex items-center justify-center">
+            <BookOpen className="w-4 h-4" />
           </div>
           <div className="flex items-baseline space-x-2">
-            <span className="font-semibold text-zinc-900 text-sm tracking-tight">WriteFrankly</span>
+            <span className="eh-title-md text-[var(--on-surface)]">WriteFrankly</span>
           </div>
         </div>
       </div>
 
-      <div className="flex items-center space-x-2.5 sm:space-x-3">
+      <div className="flex items-center space-x-2 sm:space-x-3">
         {user && (
           <>
             {onOpenCheckInHub && (
               <button
                 id="nav-checkin-hub-btn"
                 onClick={onOpenCheckInHub}
-                className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-zinc-100 hover:bg-zinc-200 active:bg-zinc-300 text-zinc-800 text-xs font-medium transition-all duration-200 border border-zinc-200/80 cursor-pointer shadow-2xs"
+                className="eh-keycap inline-flex items-center space-x-1.5 px-3.5 rounded eh-label-lg cursor-pointer"
                 title="Open Journal Entries & Debrief"
               >
-                <BookOpen className="w-3.5 h-3.5 text-zinc-600" />
+                <BookOpen className="w-4 h-4 text-[var(--on-surface-variant)]" />
                 <span>Journal Entries</span>
               </button>
             )}
@@ -59,36 +59,36 @@ export function Navbar({ onNewEntry, onToggleSidebar, onOpenCheckInHub }: Navbar
             <button
               id="nav-new-entry-btn"
               onClick={onNewEntry}
-              className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full bg-zinc-900 hover:bg-zinc-800 active:bg-black text-zinc-50 text-xs font-medium transition-all duration-200 shadow-2xs cursor-pointer"
+              className="eh-keycap-primary inline-flex items-center space-x-1.5 px-3.5 rounded eh-label-lg cursor-pointer"
               title="Start a new reflection"
             >
-              <Plus className="w-3.5 h-3.5" />
+              <Plus className="w-4 h-4" />
               <span>New Reflection</span>
             </button>
 
             <div className="flex items-center space-x-2">
               {user.photoURL ? (
-                <div className="relative w-7 h-7 rounded-full overflow-hidden border border-zinc-200/80">
+                <div className="relative w-8 h-8 rounded-full overflow-hidden border border-[var(--outline-control)]">
                   <Image
                     src={user.photoURL}
                     alt={user.displayName || 'User'}
                     fill
                     priority
-                    sizes="28px"
+                    sizes="32px"
                     referrerPolicy="no-referrer"
                     className="object-cover"
                   />
                 </div>
               ) : (
-                <div className="w-7 h-7 rounded-full bg-zinc-200 text-zinc-700 flex items-center justify-center text-xs font-medium">
+                <div className="w-8 h-8 rounded-full bg-[var(--surface-container)] border border-[var(--outline-control)] text-[var(--on-surface)] flex items-center justify-center eh-label-md">
                   {(user.displayName || user.email || 'U')[0].toUpperCase()}
                 </div>
               )}
               <div className="hidden lg:block text-left">
-                <p className="text-xs font-medium text-zinc-900 leading-tight max-w-[130px] truncate">
+                <p className="eh-label-md text-[var(--on-surface)] leading-tight max-w-[130px] truncate">
                   {user.displayName || 'Reflector'}
                 </p>
-                <p className="text-[10px] text-zinc-400 leading-tight max-w-[130px] truncate">
+                <p className="eh-label-sm text-[var(--on-surface-variant)] font-normal leading-tight max-w-[130px] truncate">
                   {user.email}
                 </p>
               </div>
@@ -99,9 +99,9 @@ export function Navbar({ onNewEntry, onToggleSidebar, onOpenCheckInHub }: Navbar
               onClick={signOutUser}
               title="Sign Out"
               aria-label="Sign Out"
-              className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-900 hover:bg-zinc-100/80 transition-colors"
+              className="eh-keycap-ghost w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center cursor-pointer"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-4 h-4" />
             </button>
           </>
         )}

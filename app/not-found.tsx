@@ -2,13 +2,15 @@ import Link from 'next/link';
 
 export default function NotFound() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-4 bg-[#fafafa] text-zinc-900">
-      <div className="text-center space-y-3">
-        <h1 className="text-3xl font-bold tracking-tight">404</h1>
-        <p className="text-sm text-zinc-500">The requested reflection or page was not found.</p>
+    <div className="min-h-screen flex flex-col items-center justify-center p-6 bg-[var(--surface)] text-[var(--on-surface)]">
+      <div className="text-center space-y-4 max-w-sm">
+        <h1 className="eh-display-lg text-[var(--on-surface)]">404</h1>
+        <p className="eh-body-md text-[var(--on-surface-variant)]">
+          The requested reflection or page was not found.
+        </p>
         <Link
           href="/"
-          className="inline-flex items-center px-4 py-2 rounded-xl bg-zinc-900 text-white text-xs font-medium hover:bg-zinc-800 transition-colors"
+          className="eh-keycap-primary inline-flex items-center justify-center px-5 rounded eh-label-lg"
         >
           Return to Reflections
         </Link>

@@ -31,20 +31,20 @@ export function LocationTag({ value, onChange, disabled }: LocationTagProps) {
     return (
       <div
         id="editor-location-badge"
-        className="inline-flex items-center gap-1.5 pl-2.5 pr-1 py-0.5 text-xs font-medium rounded-full bg-zinc-100 hover:bg-zinc-200/60 text-zinc-800 border border-zinc-200/80 backdrop-blur-md transition-all shadow-2xs shrink-0 max-w-[200px]"
+        className="inline-flex items-center gap-1.5 pl-3 pr-1 min-h-[44px] rounded bg-[var(--surface-container-low)] text-[var(--on-surface)] border border-[var(--outline-control)] shrink-0 max-w-[220px]"
         title={`Attached location: ${value}`}
       >
-        <MapPin className="w-3 h-3 text-zinc-600 shrink-0" />
-        <span className="truncate text-[11px] leading-tight select-none">{formatDisplayLocation(value)}</span>
+        <MapPin className="w-3.5 h-3.5 text-[var(--accent)] shrink-0" />
+        <span className="truncate eh-label-md select-none">{formatDisplayLocation(value)}</span>
         <button
           id="editor-remove-location-btn"
           type="button"
           onClick={handleRemoveLocation}
           aria-label="Remove location tag"
           title="Remove location tag"
-          className="p-0.5 ml-0.5 text-zinc-400 hover:text-zinc-700 hover:bg-zinc-200/80 rounded-full transition-colors cursor-pointer shrink-0"
+          className="eh-keycap-ghost w-9 h-9 min-w-[36px] min-h-[36px] rounded flex items-center justify-center cursor-pointer shrink-0"
         >
-          <X className="w-3 h-3" />
+          <X className="w-3.5 h-3.5" />
         </button>
       </div>
     );
@@ -57,14 +57,14 @@ export function LocationTag({ value, onChange, disabled }: LocationTagProps) {
       onClick={handleAttachLocation}
       disabled={loading || disabled}
       title="Attach current location to reflection"
-      className="inline-flex items-center gap-1.5 px-2.5 py-1 text-xs font-medium rounded-full bg-zinc-50 hover:bg-zinc-100/90 active:bg-zinc-200/70 text-zinc-600 hover:text-zinc-900 border border-dashed border-zinc-300 hover:border-zinc-400 transition-all cursor-pointer group shrink-0 disabled:opacity-60 disabled:cursor-not-allowed shadow-2xs"
+      className="eh-keycap inline-flex items-center gap-1.5 px-3 rounded eh-label-md cursor-pointer shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
     >
       {loading ? (
-        <Loader2 className="w-3 h-3 animate-spin text-zinc-600" />
+        <Loader2 className="w-3.5 h-3.5 animate-spin text-[var(--accent)]" />
       ) : (
-        <MapPin className="w-3 h-3 text-zinc-400 group-hover:text-zinc-700 transition-colors" />
+        <MapPin className="w-3.5 h-3.5 text-[var(--on-surface-variant)]" />
       )}
-      <span className="text-[11px] select-none">
+      <span className="select-none">
         {loading ? "Detecting..." : "Add Location"}
       </span>
     </button>

@@ -26,15 +26,16 @@ export interface ModalDialogProps {
 
 const OVERLAY_VARIANT_CLASSES: Record<ModalDialogVariant, string> = {
   center:
-    'fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150',
+    'fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-4 animate-in fade-in duration-150',
   'bottom-sheet':
-    'fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-in fade-in duration-150',
+    'fixed inset-0 z-50 flex flex-col justify-end bg-black/55 backdrop-blur-xs animate-in fade-in duration-150',
 };
 
 const CONTENT_VARIANT_CLASSES: Record<ModalDialogVariant, string> = {
-  center: 'relative z-10 w-full outline-hidden focus:outline-hidden',
+  center:
+    'relative z-10 w-full outline-hidden focus:outline-hidden eh-spatial-spring',
   'bottom-sheet':
-    'relative z-10 w-full outline-hidden focus:outline-hidden animate-in slide-in-from-bottom duration-200',
+    'relative z-10 w-full outline-hidden focus:outline-hidden animate-in slide-in-from-bottom duration-200 eh-spatial-spring',
 };
 
 export function ModalDialog({

@@ -26,15 +26,15 @@ export function SyncErrorBanner({
       id="workspace-error-banner"
       role="alert"
       aria-live="assertive"
-      className="bg-red-50 dark:bg-red-950/60 border border-red-300 dark:border-red-800 rounded-lg p-3 flex items-center justify-between gap-3 shadow-xs shrink-0 transition-all duration-200"
+      className="bg-[var(--error-container)] text-[var(--on-error-container)] border-b border-[var(--error)] px-4 py-2.5 flex items-center justify-between gap-3 shrink-0 transition-all duration-150"
     >
       <div className="flex items-center space-x-2.5 min-w-0">
-        <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400 shrink-0" />
+        <AlertCircle className="w-5 h-5 text-[var(--error)] dark:text-[var(--on-error-container)] shrink-0" />
         <div className="flex flex-col sm:flex-row sm:items-baseline sm:space-x-1.5 min-w-0">
-          <span className="font-semibold text-red-900 dark:text-red-200 text-sm shrink-0">
+          <span className="eh-label-lg shrink-0">
             {header}:
           </span>
-          <span className="text-red-700 dark:text-red-300 text-sm font-medium truncate sm:whitespace-normal">
+          <span className="eh-body-md truncate sm:whitespace-normal">
             {body}
           </span>
         </div>
@@ -46,7 +46,7 @@ export function SyncErrorBanner({
           id="retry-save-btn"
           onClick={onRetry}
           disabled={isRetrying}
-          className="bg-red-600 hover:bg-red-700 text-white text-xs font-semibold px-3 py-1.5 rounded-md shadow-sm active:scale-95 disabled:opacity-50 transition-all duration-150 flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
+          className="eh-keycap-danger eh-label-md px-3.5 rounded disabled:opacity-50 flex items-center space-x-1.5 cursor-pointer disabled:cursor-not-allowed"
           title="Retry saving reflection to cloud"
         >
           {isRetrying ? (
@@ -64,7 +64,7 @@ export function SyncErrorBanner({
             onClick={onDismiss}
             aria-label="Dismiss error notice"
             title="Dismiss error notice"
-            className="p-1 rounded-md text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-200 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors cursor-pointer"
+            className="eh-focus-ring w-11 h-11 min-w-[44px] min-h-[44px] rounded flex items-center justify-center text-[var(--on-error-container)] hover:bg-black/10 dark:hover:bg-white/10 transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>

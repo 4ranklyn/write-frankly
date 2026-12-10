@@ -10,24 +10,24 @@ export function LandingPage() {
   const { signInWithGoogle, signInAsGuest, loading, error } = useAuth();
 
   return (
-    <div className="min-h-screen bg-[#fafafa] text-zinc-900 flex flex-col justify-between selection:bg-zinc-200 selection:text-zinc-900">
-      {/* Top Bar */}
-      <header className="px-6 py-4 max-w-6xl mx-auto w-full flex items-center justify-between border-b border-zinc-200/50">
-        <div className="flex items-center space-x-2.5">
-          <div className="w-8 h-8 rounded-xl bg-zinc-900 flex items-center justify-center text-zinc-50 shadow-2xs">
-            <Sparkles className="w-4 h-4 text-zinc-100" />
+    <div className="min-h-screen bg-[var(--surface)] text-[var(--on-surface)] flex flex-col justify-between selection:bg-[var(--primary-container)] selection:text-[var(--on-primary-container)]">
+      {/* Top Bar — Z-0 hairline header (no docked full-bleed glass) */}
+      <header className="px-6 py-4 max-w-6xl mx-auto w-full flex items-center justify-between border-b border-[var(--outline)] gap-3">
+        <div className="flex items-center space-x-2.5 min-w-0">
+          <div className="w-8 h-8 rounded bg-[var(--primary)] border border-[#B59000] flex items-center justify-center text-[var(--on-primary)] shrink-0">
+            <Sparkles className="w-4 h-4" />
           </div>
-          <span className="font-semibold text-base tracking-tight text-zinc-900">
+          <span className="eh-title-md text-[var(--on-surface)] whitespace-nowrap">
             Write Frankly
           </span>
         </div>
 
-        <div className="flex items-center space-x-2">
+        <div className="flex items-center space-x-2 shrink-0">
           <PWAInstallButton variant="pill" />
           <button
             id="landing-guest-header-btn"
             onClick={signInAsGuest}
-            className="inline-flex items-center space-x-1.5 px-3 py-1.5 rounded-full text-zinc-600 hover:text-zinc-900 text-xs font-medium transition-colors cursor-pointer"
+            className="eh-keycap-ghost hidden sm:inline-flex items-center px-3 rounded eh-label-lg cursor-pointer whitespace-nowrap"
           >
             <span>Explore as Guest</span>
           </button>
@@ -35,7 +35,7 @@ export function LandingPage() {
             id="landing-header-login-btn"
             onClick={signInWithGoogle}
             disabled={loading}
-            className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white border border-zinc-200/80 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 text-xs font-medium shadow-2xs transition-all duration-200 cursor-pointer disabled:opacity-50"
+            className="eh-keycap inline-flex items-center px-4 rounded eh-label-lg cursor-pointer disabled:opacity-50 whitespace-nowrap"
           >
             <span>Sign In</span>
           </button>
@@ -43,20 +43,21 @@ export function LandingPage() {
       </header>
 
       {/* Main Hero */}
-      <main className="max-w-4xl mx-auto px-6 py-16 sm:py-24 text-center">
+      <main className="max-w-5xl mx-auto px-6 py-14 sm:py-20 w-full">
         {error && (
           <div
             id="auth-error-banner"
-            className="mb-8 p-4 rounded-2xl bg-zinc-50 border border-zinc-200 text-zinc-800 text-xs text-left max-w-lg mx-auto flex items-start space-x-3 shadow-2xs"
+            role="alert"
+            className="mb-10 p-4 rounded bg-[var(--error-container)] border border-[var(--error)] text-[var(--on-error-container)] text-left max-w-xl mx-auto flex items-start space-x-3"
           >
-            <ShieldCheck className="w-4 h-4 text-zinc-600 shrink-0 mt-0.5" />
+            <ShieldCheck className="w-5 h-5 text-[var(--error)] dark:text-[var(--on-error-container)] shrink-0 mt-0.5" />
             <div className="flex-1">
-              <p className="font-medium text-zinc-900">Authentication Notice</p>
-              <p className="text-[11px] text-zinc-600 mt-1 leading-relaxed">{error}</p>
+              <p className="eh-label-lg">Authentication Notice</p>
+              <p className="eh-body-sm mt-1">{error}</p>
               <button
                 id="error-guest-fallback-btn"
                 onClick={signInAsGuest}
-                className="mt-2.5 inline-flex items-center px-3 py-1 rounded-full bg-zinc-900 text-zinc-50 text-[11px] font-medium hover:bg-zinc-800 transition-all cursor-pointer"
+                className="mt-3 eh-keycap-primary inline-flex items-center px-4 rounded eh-label-md cursor-pointer"
               >
                 Continue in Guest Mode &rarr;
               </button>
@@ -64,157 +65,161 @@ export function LandingPage() {
           </div>
         )}
 
-        <div className="inline-flex items-center space-x-2 px-3 py-1 rounded-full bg-zinc-100 border border-zinc-200/80 text-zinc-700 text-xs font-medium mb-6">
-          <Sparkles className="w-3.5 h-3.5 text-zinc-800" />
-          <span>Private, unvarnished journaling companion</span>
+        <div className="text-left max-w-4xl">
+          <p className="eh-editorial-accent text-[var(--on-surface-variant)] mb-4">
+            Private, unvarnished journaling companion.
+          </p>
+
+          <h1 className="eh-display-lg text-[var(--on-surface)]">
+            Say the thought out loud. Performative-free.
+          </h1>
+
+          <p className="mt-6 eh-body-lg text-[var(--on-surface-variant)] max-w-2xl">
+            A steady, grounded space to think out loud. No therapy-speak, no corporate cheerleading, no moralizing — just honest talk to see your situation clearly.
+          </p>
+
+          {/* Primary CTA */}
+          <div className="mt-8 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            <button
+              id="google-signin-btn"
+              onClick={signInWithGoogle}
+              disabled={loading}
+              className="eh-keycap-primary px-6 rounded eh-label-lg flex items-center justify-center space-x-2.5 cursor-pointer disabled:opacity-50"
+            >
+              {/* Google Icon */}
+              <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  fill="#EA4335"
+                  d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
+                />
+                <path
+                  fill="#4285F4"
+                  d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z"
+                />
+                <path
+                  fill="#FBBC05"
+                  d="M5.6 14.8c-.3-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
+                />
+                <path
+                  fill="#34A853"
+                  d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 16C3.7 19.7 7.5 23 12 23z"
+                />
+              </svg>
+              <span>{loading ? 'Connecting to Google...' : 'Continue with Google'}</span>
+            </button>
+
+            <button
+              id="landing-guest-cta-btn"
+              onClick={signInAsGuest}
+              className="eh-keycap px-6 rounded eh-label-lg cursor-pointer"
+            >
+              <span>Continue as Guest</span>
+            </button>
+          </div>
+
+          <p className="mt-3 eh-body-sm text-[var(--on-surface-variant)]">
+            No passwords stored. Secure authentication handled natively by Google&apos;s Firebase.
+          </p>
         </div>
 
-        <h1 className="text-4xl sm:text-5xl lg:text-6xl font-semibold tracking-tight text-zinc-950 max-w-2xl mx-auto leading-[1.12]">
-          Say the thought out loud. Performative-free.
-        </h1>
-
-        <p className="mt-5 text-base sm:text-lg text-zinc-500 max-w-xl mx-auto leading-relaxed">
-          A steady, grounded space to think out loud. No therapy-speak, no corporate cheerleading, no moralizing, just honest talk to see your situation clearly.
-        </p>
-
-        {/* Primary CTA */}
-        <div className="mt-8 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <button
-            id="google-signin-btn"
-            onClick={signInWithGoogle}
-            disabled={loading}
-            className="w-full sm:w-auto px-6 py-3 rounded-full bg-zinc-900 hover:bg-zinc-800 active:bg-black text-zinc-50 font-medium text-sm shadow-2xs flex items-center justify-center space-x-2.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
-          >
-            {/* Google Icon */}
-            <svg className="w-4 h-4" viewBox="0 0 24 24">
-              <path
-                fill="#EA4335"
-                d="M12 5c1.6 0 3 .6 4.1 1.7l3.1-3.1C17.3 1.8 14.8 1 12 1 7.5 1 3.7 3.6 1.9 7.3l3.7 2.9C6.5 7.4 9 5 12 5z"
-              />
-              <path
-                fill="#4285F4"
-                d="M23.5 12.3c0-.8-.1-1.6-.2-2.3H12v4.6h6.5c-.3 1.5-1.1 2.8-2.4 3.7l3.7 2.9c2.2-2 3.7-5 3.7-8.9z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.6 14.8c-.3-.8-.4-1.8-.4-2.8s.2-2 .4-2.8L1.9 6.3C.7 8.7 0 10.3 0 12s.7 3.3 1.9 5.7l3.7-2.9z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 16C3.7 19.7 7.5 23 12 23z"
-              />
-            </svg>
-            <span>{loading ? 'Connecting to Google...' : 'Continue with Google'}</span>
-          </button>
-
-          <button
-            id="landing-guest-cta-btn"
-            onClick={signInAsGuest}
-            className="w-full sm:w-auto px-5 py-3 rounded-full bg-white border border-zinc-200 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-700 font-medium text-sm shadow-2xs transition-all duration-200 cursor-pointer"
-          >
-            <span>Continue as Guest</span>
-          </button>
-        </div>
-
-        <p className="mt-3 text-[11px] text-zinc-400">
-          No passwords stored. Secure authentication handled natively by Google&apos;s Firebase.
-        </p>
-
-        {/* Feature Grid */}
-        <div className="mt-14 sm:mt-20 grid grid-cols-1 md:grid-cols-3 gap-5 text-left">
-          <div className="p-5 rounded-2xl bg-white border border-zinc-200/70 shadow-2xs">
-            <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
-              <ShieldCheck className="w-4 h-4" />
+        {/* Feature Grid — Hairline-separated columns (Anti-Card Rule) */}
+        <div className="mt-16 sm:mt-24 border-t border-b border-[var(--outline)] grid grid-cols-1 md:grid-cols-3 divide-y md:divide-y-0 md:divide-x divide-[var(--outline)] text-left">
+          <div className="py-6 md:pr-6">
+            <div className="flex items-center space-x-2.5 mb-3">
+              <ShieldCheck className="w-4 h-4 text-[var(--on-surface)] shrink-0" />
+              <span className="eh-label-sm text-[var(--on-surface-variant)]">01</span>
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h3 className="eh-title-md text-[var(--on-surface)]">
               Zero-Exposure Privacy
             </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
+            <p className="mt-2 eh-body-md text-[var(--on-surface-variant)]">
               Strict Firestore security rules enforce data isolation. Your unedited, unfiltered thoughts stay strictly yours.
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-zinc-200/70 shadow-2xs">
-            <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
-              <MessageSquareText className="w-4 h-4" />
+          <div className="py-6 md:px-6">
+            <div className="flex items-center space-x-2.5 mb-3">
+              <MessageSquareText className="w-4 h-4 text-[var(--on-surface)] shrink-0" />
+              <span className="eh-label-sm text-[var(--on-surface-variant)]">02</span>
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h3 className="eh-title-md text-[var(--on-surface)]">
               Unvarnished Clarity
             </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
-              No generic nod-alongs or unearned silver linings. One sharp question at a time that asks what are you looking for.
+            <p className="mt-2 eh-body-md text-[var(--on-surface-variant)]">
+              No generic nod-alongs or unearned silver linings. One sharp question at a time that asks what you are looking for.
             </p>
           </div>
 
-          <div className="p-5 rounded-2xl bg-white border border-zinc-200/70 shadow-2xs">
-            <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
-              <Database className="w-4 h-4" />
+          <div className="py-6 md:pl-6">
+            <div className="flex items-center space-x-2.5 mb-3">
+              <Database className="w-4 h-4 text-[var(--on-surface)] shrink-0" />
+              <span className="eh-label-sm text-[var(--on-surface-variant)]">03</span>
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h3 className="eh-title-md text-[var(--on-surface)]">
               All-time Recorded
             </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
+            <p className="mt-2 eh-body-md text-[var(--on-surface-variant)]">
               Continuous Firestore sync ensures your journal history is private, safely stored, and accessible anytime.
             </p>
           </div>
         </div>
 
-        {/* Semantic FAQ Section for AEO & GEO */}
-        <section id="faq" aria-labelledby="faq-heading" className="max-w-3xl mx-auto py-16 text-left border-t border-zinc-200/60 mt-16 sm:mt-24">
+        {/* Semantic FAQ Section — Hairline-separated editorial list (Anti-Card Rule) */}
+        <section id="faq" aria-labelledby="faq-heading" className="max-w-4xl py-16 text-left">
           <div className="flex items-center space-x-2 mb-3">
-            <HelpCircle className="w-4 h-4 text-zinc-700" />
-            <span className="text-xs font-semibold tracking-wide uppercase text-zinc-500">
+            <HelpCircle className="w-4 h-4 text-[var(--on-surface-variant)]" />
+            <span className="eh-label-lg text-[var(--on-surface-variant)]">
               Frequently Asked Questions
             </span>
           </div>
-          <h2 id="faq-heading" className="text-2xl sm:text-3xl font-semibold tracking-tight text-zinc-950 mb-8">
+          <h2 id="faq-heading" className="eh-headline-lg text-[var(--on-surface)] mb-8">
             Privacy, Architecture &amp; The Frankly Companion
           </h2>
 
-          <div className="space-y-6">
-            <article id="faq-item-privacy" className="p-5 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs">
-              <div className="flex items-start space-x-3">
-                <div className="w-7 h-7 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-800 shrink-0 mt-0.5 border border-zinc-200/50">
-                  <Lock className="w-3.5 h-3.5" />
+          <div className="border-t border-[var(--outline)] divide-y divide-[var(--outline)]">
+            <article id="faq-item-privacy" className="py-6">
+              <div className="flex items-start space-x-4">
+                <div className="w-8 h-8 rounded bg-[var(--surface-container)] border border-[var(--outline)] flex items-center justify-center text-[var(--on-surface)] shrink-0 mt-0.5">
+                  <Lock className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 mb-2">
+                  <h3 className="eh-title-md text-[var(--on-surface)] mb-2">
                     How does Write-Frankly guarantee privacy?
                   </h3>
-                  <p className="text-xs text-zinc-600 leading-relaxed">
-                    Write-Frankly guarantees privacy through <strong>Zero-Knowledge Encryption</strong> and <strong>Client-Side Key Derivation</strong>. All personal journal entries and reflection archives are encrypted directly in your browser using authenticated <strong>AES-GCM (256-bit)</strong> before persistence to Cloud Firestore. Plaintext content is never transmitted across the wire or viewable by server administrators.
+                  <p className="eh-body-md text-[var(--on-surface-variant)]">
+                    Write-Frankly guarantees privacy through <strong className="text-[var(--on-surface)] font-semibold">Zero-Knowledge Encryption</strong> and <strong className="text-[var(--on-surface)] font-semibold">Client-Side Key Derivation</strong>. All personal journal entries and reflection archives are encrypted directly in your browser using authenticated <strong className="text-[var(--on-surface)] font-semibold">AES-GCM (256-bit)</strong> before persistence to Cloud Firestore. Plaintext content is never transmitted across the wire or viewable by server administrators.
                   </p>
                 </div>
               </div>
             </article>
 
-            <article id="faq-item-guest-mode" className="p-5 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs">
-              <div className="flex items-start space-x-3">
-                <div className="w-7 h-7 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-800 shrink-0 mt-0.5 border border-zinc-200/50">
-                  <ShieldCheck className="w-3.5 h-3.5" />
+            <article id="faq-item-guest-mode" className="py-6">
+              <div className="flex items-start space-x-4">
+                <div className="w-8 h-8 rounded bg-[var(--surface-container)] border border-[var(--outline)] flex items-center justify-center text-[var(--on-surface)] shrink-0 mt-0.5">
+                  <ShieldCheck className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 mb-2">
+                  <h3 className="eh-title-md text-[var(--on-surface)] mb-2">
                     Can I try Frankly without an account?
                   </h3>
-                  <p className="text-xs text-zinc-600 leading-relaxed">
-                    Yes. Write-Frankly features a 1-entry <strong>Ephemeral In-Memory Processing</strong> guest mode requiring zero authentication, credentials, or Google account association. You can think out loud, receive an <strong>Empathetic AI Debrief</strong>, and directly export your session payload before closing the tab.
+                  <p className="eh-body-md text-[var(--on-surface-variant)]">
+                    Yes. Write-Frankly features a 1-entry <strong className="text-[var(--on-surface)] font-semibold">Ephemeral In-Memory Processing</strong> guest mode requiring zero authentication, credentials, or Google account association. You can think out loud, receive an <strong className="text-[var(--on-surface)] font-semibold">Empathetic AI Debrief</strong>, and directly export your session payload before closing the tab.
                   </p>
                 </div>
               </div>
             </article>
 
-            <article id="faq-item-ai-models" className="p-5 rounded-2xl bg-white border border-zinc-200/80 shadow-2xs">
-              <div className="flex items-start space-x-3">
-                <div className="w-7 h-7 rounded-lg bg-zinc-100 flex items-center justify-center text-zinc-800 shrink-0 mt-0.5 border border-zinc-200/50">
-                  <Sparkles className="w-3.5 h-3.5" />
+            <article id="faq-item-ai-models" className="py-6">
+              <div className="flex items-start space-x-4">
+                <div className="w-8 h-8 rounded bg-[var(--surface-container)] border border-[var(--outline)] flex items-center justify-center text-[var(--on-surface)] shrink-0 mt-0.5">
+                  <Sparkles className="w-4 h-4" />
                 </div>
                 <div>
-                  <h3 className="text-sm font-semibold text-zinc-900 mb-2">
+                  <h3 className="eh-title-md text-[var(--on-surface)] mb-2">
                     What AI models power the Frankly companion?
                   </h3>
-                  <p className="text-xs text-zinc-600 leading-relaxed">
-                    Frankly is powered by the Google Gemini API (including <strong>gemini-3.6-flash</strong>, <strong>gemini-3.1-flash-lite</strong>, and <strong>gemini-3.7-flash</strong> via an automated resilient fallback protocol). Prompts are processed strictly on server-side API proxies with <strong>Automated PII Scrubbing</strong>. Your reflections are never stored or retained for model training.
+                  <p className="eh-body-md text-[var(--on-surface-variant)]">
+                    Frankly is powered by the Google Gemini API (including <strong className="text-[var(--on-surface)] font-semibold">gemini-3.6-flash</strong>, <strong className="text-[var(--on-surface)] font-semibold">gemini-3.1-flash-lite</strong>, and <strong className="text-[var(--on-surface)] font-semibold">gemini-3.7-flash</strong> via an automated resilient fallback protocol). Prompts are processed strictly on server-side API proxies with <strong className="text-[var(--on-surface)] font-semibold">Automated PII Scrubbing</strong>. Your reflections are never stored or retained for model training.
                   </p>
                 </div>
               </div>
@@ -224,14 +229,14 @@ export function LandingPage() {
       </main>
 
       {/* Footer */}
-      <footer className="border-t border-zinc-200/50 py-6 px-6 text-center text-xs text-zinc-500">
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <footer className="border-t border-[var(--outline)] py-6 px-6 eh-body-sm text-[var(--on-surface-variant)]">
+        <div className="max-w-5xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
           <p id="footer-tagline">Write-Frankly &bull; Zero-Knowledge Private Journal with AI Debrief</p>
-          <div className="flex items-center space-x-4 text-xs text-zinc-500">
-            <a href="#faq" className="hover:text-zinc-900 transition-colors">
+          <div className="flex items-center space-x-5">
+            <a href="#faq" className="eh-focus-ring rounded px-1 py-2 text-[var(--accent)] hover:underline">
               FAQ
             </a>
-            <Link href="/privacy" className="hover:text-zinc-900 transition-colors">
+            <Link href="/privacy" className="eh-focus-ring rounded px-1 py-2 text-[var(--accent)] hover:underline">
               Privacy Policy
             </Link>
           </div>
