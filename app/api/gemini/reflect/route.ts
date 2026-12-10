@@ -132,6 +132,11 @@ async function streamContentWithFallback(options: FallbackOptions): Promise<{
   );
 }
 
+const MAX_REFLECTION_LENGTH = 10000;
+const MAX_HISTORY_MESSAGE_LENGTH = 10000;
+const MAX_TITLE_LENGTH = 500;
+const MAX_LOCALITY_LENGTH = 200;
+
 export async function POST(req: NextRequest) {
   try {
     // 1. Top-Level Request Deserialization (Ordering & Defensive Ingestion)
@@ -153,7 +158,7 @@ export async function POST(req: NextRequest) {
       : typeof body.prompt === 'string'
       ? body.prompt
       : '';
-    const truncatedReflection = rawReflectionText.slice(0, 10000).trim();
+    const truncatedReflection = rawReflectionText.slice(0, MAX_REFLECTION_LENGTH).trim();
     const safeReflection = scrubPII(truncatedReflection);
 
     // Support tone or personality with normalization
@@ -161,9 +166,13 @@ export async function POST(req: NextRequest) {
     const personality: AIPersonality = normalizePersonality(rawTone);
 
     const mode = typeof body.mode === 'string' ? body.mode : 'reflect';
-    const locality = typeof body.locality === 'string' ? body.locality.trim() : '';
+    const locality = typeof body.locality === 'string'
+      ? body.locality.trim().slice(0, MAX_LOCALITY_LENGTH)
+      : '';
     const rawHistory = Array.isArray(body.history) ? body.history : [];
-    const entryTitle = typeof body.title === 'string' ? body.title : 'Reflection';
+    const entryTitle = typeof body.title === 'string'
+      ? body.title.slice(0, MAX_TITLE_LENGTH)
+      : 'Reflection';
     const entryMood = typeof body.mood === 'string' ? body.mood : 'thoughtful';
     const customToneDirective = typeof body.customToneDirective === 'string'
       ? scrubPII(body.customToneDirective.trim().slice(0, 1000))
@@ -249,8 +258,8 @@ Review the user's recent themes and emotional trajectory. Welcome them back, sum
     const contents: Array<{ role: 'user' | 'model'; parts: Array<{ text: string }> }> = [];
 
     // Context prelude with title, mood, and optional location (scrubbed)
-    const safeTitle = scrubPII(entryTitle);
-    const safeLocality = locality ? scrubPII(locality) : '';
+    const safeTitle = scrubPII(entryTitle.slice(0, MAX_TITLE_LENGTH));
+    const safeLocality = locality ? scrubPII(locality.slice(0, MAX_LOCALITY_LENGTH)) : '';
     const contextHeader = `[Context: Journal Entry "${safeTitle}" | Current Mood: "${entryMood}"${safeLocality ? ` | Location: "${safeLocality}"` : ''}]`;
 
     // Append previous message history (up to last 10 messages for context, masked in RAM)
@@ -258,7 +267,7 @@ Review the user's recent themes and emotional trajectory. Welcome them back, sum
     for (const msg of recentHistory) {
       if (msg && typeof msg === 'object' && msg.content) {
         const role = msg.role === 'assistant' ? 'model' : 'user';
-        const safeContent = scrubPII(String(msg.content));
+        const safeContent = scrubPII(String(msg.content).slice(0, MAX_HISTORY_MESSAGE_LENGTH));
         contents.push({
           role,
           parts: [{ text: safeContent }],
