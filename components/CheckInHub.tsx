@@ -9,6 +9,7 @@ import { extractDebriefMessages } from '@/lib/debrief-messages';
 import ReactMarkdown from 'react-markdown';
 import { PersonalitySettings } from '@/components/PersonalitySettings';
 import { getStoredUserPreferences, saveUserPreferences } from '@/lib/journal-service';
+import { ModalDialog, ModalDialogTitle } from '@/components/ui/ModalDialog';
 
 interface CheckInHubProps {
   entry?: JournalEntry | null;
@@ -410,16 +411,24 @@ export function CheckInHub({
   };
 
   return (
-    <div
-      id="checkin-hub-modal-overlay"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-3 sm:p-5 overflow-hidden"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
-    >
-      <div
-        id="checkin-hub-modal-card"
-        className="w-full max-w-xl sm:max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col h-[85vh] max-h-[720px] min-h-[460px] text-neutral-100 overflow-hidden"
+    <>
+      <ModalDialog
+        open={true}
+        onOpenChange={(open) => {
+          if (!open) onClose();
+        }}
+        variant="center"
+        overlayId="checkin-hub-modal-overlay"
+        contentId="checkin-hub-modal-card"
+        description={
+          isGlobal
+            ? recentEntriesToUse.length > 0
+              ? `Debrief and synthesis across ${recentEntriesToUse.length} recent reflection${recentEntriesToUse.length === 1 ? '' : 's'}`
+              : 'Holistic confidant check-in'
+            : `AI reflection debrief for ${entry?.title || 'Reflection'}`
+        }
+        overlayClassName="bg-black/50 backdrop-blur-sm p-3 sm:p-5 overflow-hidden"
+        contentClassName="max-w-xl sm:max-w-2xl bg-neutral-900 border border-neutral-800 rounded-2xl shadow-2xl p-4 sm:p-5 flex flex-col h-[85vh] max-h-[720px] min-h-[460px] text-neutral-100 overflow-hidden"
       >
         {/* Mobile Drag Handle */}
         <div className="w-10 h-1 rounded-full bg-neutral-700/60 mx-auto mb-2.5 shrink-0 sm:hidden" />
@@ -432,9 +441,11 @@ export function CheckInHub({
             </div>
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex items-baseline justify-between gap-2 pr-2">
-                <h2 className="text-sm sm:text-base font-semibold text-neutral-100 tracking-tight truncate">
-                  {isGlobal ? 'Debrief & Synthesis' : 'Reflection Debrief'}
-                </h2>
+                <ModalDialogTitle asChild>
+                  <h2 className="text-sm sm:text-base font-semibold text-neutral-100 tracking-tight truncate">
+                    {isGlobal ? 'Debrief & Synthesis' : 'Reflection Debrief'}
+                  </h2>
+                </ModalDialogTitle>
                 <span className="text-[11px] text-neutral-400 truncate hidden sm:inline font-normal">
                   {isGlobal
                     ? recentEntriesToUse.length > 0
@@ -576,24 +587,22 @@ export function CheckInHub({
             <span>Frankly Debrief</span>
           </div>
         </div>
-      </div>
+      </ModalDialog>
 
       {/* Personality & Tone Settings Modal */}
-      {isPersonalityModalOpen && (
-        <PersonalitySettings
-          isOpen={isPersonalityModalOpen}
-          onClose={() => setIsPersonalityModalOpen(false)}
-          currentPreferences={userPreferences}
-          onSave={async (updated) => {
-            setUserPreferences(updated);
-            if (onUpdatePreferences) {
-              await onUpdatePreferences(updated);
-            } else if (userId) {
-              await saveUserPreferences(userId, updated);
-            }
-          }}
-        />
-      )}
-    </div>
+      <PersonalitySettings
+        isOpen={isPersonalityModalOpen}
+        onClose={() => setIsPersonalityModalOpen(false)}
+        currentPreferences={userPreferences}
+        onSave={async (updated) => {
+          setUserPreferences(updated);
+          if (onUpdatePreferences) {
+            await onUpdatePreferences(updated);
+          } else if (userId) {
+            await saveUserPreferences(userId, updated);
+          }
+        }}
+      />
+    </>
   );
 }
