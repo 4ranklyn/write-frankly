@@ -11,6 +11,11 @@ import {
   Sliders,
   RotateCcw,
 } from 'lucide-react';
+import {
+  ModalDialog,
+  ModalDialogTitle,
+  ModalDialogDescription,
+} from '@/components/ui/ModalDialog';
 
 export interface PersonalityMeta {
   id: AIPersonality;
@@ -88,18 +93,6 @@ export function PersonalitySettings({
     setSelectedPersonality(normalizePersonality(currentPreferences.personality));
     setCustomTone(currentPreferences.customToneDirective || '');
   }, [currentPreferences]);
-
-  // Handle ESC key to dismiss
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isOpen, onClose]);
-
-  if (!isOpen) return null;
 
   // Immediate Direct Application on option click
   const handleSelectPersonality = async (personalityId: AIPersonality) => {
@@ -180,40 +173,41 @@ export function PersonalitySettings({
   };
 
   return (
-    <div
-      id="personality-settings-modal"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="personality-settings-title"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-200"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+    <ModalDialog
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!open) onClose();
       }}
+      variant="center"
+      overlayId="personality-settings-modal"
+      contentId="personality-settings-card"
+      overlayClassName="duration-200"
+      contentClassName="max-w-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-2xl shadow-xl flex flex-col max-h-[90vh] overflow-hidden text-zinc-900 dark:text-zinc-100"
     >
-      <div
-        id="personality-settings-card"
-        className="w-full max-w-xl bg-white dark:bg-zinc-900 border border-zinc-200/90 dark:border-zinc-800 rounded-2xl shadow-xl flex flex-col max-h-[90vh] overflow-hidden text-zinc-900 dark:text-zinc-100"
-      >
-        {/* Header */}
-        <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/70 dark:bg-zinc-900/70">
-          <div className="flex items-center space-x-2.5">
-            <div className="w-8 h-8 rounded-xl bg-zinc-900 text-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center shadow-xs">
-              <Sliders className="w-4 h-4" />
-            </div>
-            <div>
-              <div className="flex items-center space-x-2">
-                <h2 id="personality-settings-title" className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
+      {/* Header */}
+      <div className="px-6 py-4 border-b border-zinc-100 dark:border-zinc-800 flex items-center justify-between bg-zinc-50/70 dark:bg-zinc-900/70">
+        <div className="flex items-center space-x-2.5">
+          <div className="w-8 h-8 rounded-xl bg-zinc-900 text-zinc-100 dark:bg-zinc-100 dark:text-zinc-900 flex items-center justify-center shadow-xs">
+            <Sliders className="w-4 h-4" />
+          </div>
+          <div>
+            <div className="flex items-center space-x-2">
+              <ModalDialogTitle asChild>
+                <h2 className="text-sm font-semibold tracking-tight text-zinc-900 dark:text-zinc-100">
                   Tone & Debrief Style
                 </h2>
-                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
-                  Instant Apply
-                </span>
-              </div>
+              </ModalDialogTitle>
+              <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
+                Instant Apply
+              </span>
+            </div>
+            <ModalDialogDescription asChild>
               <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
                 Choose how Frankly questions, reframes, and debriefs your reflections.
               </p>
-            </div>
+            </ModalDialogDescription>
           </div>
+        </div>
           <div className="flex items-center space-x-1.5">
             <button
               id="done-personality-settings-btn"
@@ -405,7 +399,6 @@ export function PersonalitySettings({
             Done
           </button>
         </div>
-      </div>
-    </div>
+    </ModalDialog>
   );
 }
