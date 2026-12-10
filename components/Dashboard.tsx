@@ -37,6 +37,11 @@ import { GuestModeBanner } from '@/components/GuestModeBanner';
 import { GuestAccountToast } from '@/components/GuestAccountToast';
 import { SaveSuccessToast } from '@/components/SaveSuccessToast';
 import { SyncErrorBanner } from '@/components/SyncErrorBanner';
+import {
+  ModalDialog,
+  ModalDialogTitle,
+  ModalDialogDescription,
+} from '@/components/ui/ModalDialog';
 
 const MOODS: { value: EntryMood; label: string; icon: string }[] = [
   { value: 'thoughtful', label: 'Thoughtful', icon: '🤔' },
@@ -393,24 +398,15 @@ export function Dashboard({
         return;
       }
 
-      // Escape: Close open drawers, modals, or overflow sheets
-      if (e.key === 'Escape') {
-        if (isTonePopUpOpen) {
-          setIsTonePopUpOpen(false);
-        } else if (mobileMenuOpen) {
-          setMobileMenuOpen(false);
-          setDeleteConfirmId(null);
-        } else if (isPersonalitySettingsOpen) {
-          setIsPersonalitySettingsOpen(false);
-        } else if (isCheckInHubOpen) {
-          setIsCheckInHubOpen(false);
-        }
+      // Escape: Close non-modal tone popover (modals handle Escape via ModalDialog)
+      if (e.key === 'Escape' && isTonePopUpOpen) {
+        setIsTonePopUpOpen(false);
       }
     };
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [isTonePopUpOpen, mobileMenuOpen, isPersonalitySettingsOpen, isCheckInHubOpen]);
+  }, [isTonePopUpOpen]);
 
   const handleRetrySave = async () => {
     if (isRetryingSave || !activeEntry) return;
@@ -1659,32 +1655,35 @@ export function Dashboard({
       </main>
 
       {/* Mobile Overflow Bottom Sheet */}
-      {mobileMenuOpen && activeEntry && (
-        <div className="fixed inset-0 z-50 md:hidden flex flex-col justify-end">
-          {/* Backdrop */}
-          <div
-            className="fixed inset-0 bg-black/40 backdrop-blur-xs transition-opacity"
-            onClick={() => {
-              setMobileMenuOpen(false);
-              setDeleteConfirmId(null);
-            }}
-          />
-
-          {/* Slide-up Sheet */}
-          <div
-            id="mobile-overflow-sheet"
-            className="relative z-10 bg-white rounded-t-3xl shadow-2xl border-t border-zinc-200 p-4 space-y-4 max-h-[85vh] overflow-y-auto animate-in slide-in-from-bottom duration-200"
-          >
+      <ModalDialog
+        open={Boolean(mobileMenuOpen && activeEntry)}
+        onOpenChange={(open) => {
+          if (!open) {
+            setMobileMenuOpen(false);
+            setDeleteConfirmId(null);
+          }
+        }}
+        variant="bottom-sheet"
+        overlayClassName="md:hidden transition-opacity"
+        contentId="mobile-overflow-sheet"
+        contentClassName="bg-white rounded-t-3xl shadow-2xl border-t border-zinc-200 p-4 space-y-4 max-h-[85vh] overflow-y-auto"
+      >
+        {activeEntry && (
+          <>
             {/* Pull / Drag Indicator */}
             <div className="w-10 h-1 rounded-full bg-zinc-300 mx-auto -mt-1 mb-2" />
 
             {/* Sheet Header */}
             <div className="flex items-center justify-between pb-2 border-b border-zinc-100">
               <div className="min-w-0">
-                <h3 className="text-sm font-semibold text-zinc-900 truncate">
-                  {activeEntry.title || 'Untitled Reflection'}
-                </h3>
-                <p className="text-[11px] text-zinc-400">Reflection Options</p>
+                <ModalDialogTitle asChild>
+                  <h3 className="text-sm font-semibold text-zinc-900 truncate">
+                    {activeEntry.title || 'Untitled Reflection'}
+                  </h3>
+                </ModalDialogTitle>
+                <ModalDialogDescription asChild>
+                  <p className="text-[11px] text-zinc-400">Reflection Options</p>
+                </ModalDialogDescription>
               </div>
               <button
                 type="button"
@@ -1830,9 +1829,9 @@ export function Dashboard({
                 )}
               </div>
             </div>
-          </div>
-        </div>
-      )}
+          </>
+        )}
+      </ModalDialog>
 
       {/* Independent Global Check-in Hub Modal */}
       {isCheckInHubOpen && (
@@ -1891,14 +1890,12 @@ export function Dashboard({
       )}
 
       {/* Customizable AI Personality Settings Modal */}
-      {isPersonalitySettingsOpen && (
-        <PersonalitySettings
-          isOpen={isPersonalitySettingsOpen}
-          onClose={() => setIsPersonalitySettingsOpen(false)}
-          currentPreferences={preferences}
-          onSave={handleUpdatePreferences}
-        />
-      )}
+      <PersonalitySettings
+        isOpen={isPersonalitySettingsOpen}
+        onClose={() => setIsPersonalitySettingsOpen(false)}
+        currentPreferences={preferences}
+        onSave={handleUpdatePreferences}
+      />
 
       {/* Intent-Driven Guest Account Toast Prompt */}
       {isGuest && showGuestAccountPrompt && (
