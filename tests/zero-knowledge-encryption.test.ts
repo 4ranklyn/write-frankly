@@ -89,6 +89,8 @@ vi.mock('firebase/firestore', () => ({
   onSnapshot: vi.fn(),
   query: vi.fn((ref) => ref),
   orderBy: vi.fn(),
+  limit: vi.fn(),
+  startAfter: vi.fn(),
 }));
 
 import {
