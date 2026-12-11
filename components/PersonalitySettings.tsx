@@ -17,6 +17,7 @@ import {
   ModalDialogDescription,
 } from '@/components/ui/ModalDialog';
 import { RadioCardGroup } from '@/components/ui/RadioCardGroup';
+import { FormField } from '@/components/ui/FormField';
 
 export interface PersonalityMeta {
   id: AIPersonality;
@@ -314,10 +315,12 @@ export function PersonalitySettings({
               <button
                 type="button"
                 id="toggle-custom-directive-btn"
+                aria-expanded={showCustomPrompt}
+                aria-controls="custom-tone-directive-panel"
                 onClick={() => setShowCustomPrompt(!showCustomPrompt)}
                 className="flex items-center space-x-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
               >
-                <Sliders className="w-3.5 h-3.5 text-zinc-500" />
+                <Sliders aria-hidden="true" className="w-3.5 h-3.5 text-zinc-500" />
                 <span>Custom Directives for Frankly</span>
                 <span className="text-[10px] text-zinc-400 font-normal">
                   {showCustomPrompt ? '(Click to collapse)' : '(Optional instructions)'}
@@ -338,17 +341,23 @@ export function PersonalitySettings({
             </div>
 
             {showCustomPrompt && (
-              <div className="space-y-2 mt-2">
-                <textarea
+              <div id="custom-tone-directive-panel" className="space-y-2 mt-2">
+                <FormField
                   id="custom-tone-directive-input"
-                  value={customTone}
-                  onChange={(e) => setCustomTone(e.target.value)}
-                  onBlur={handleCustomToneBlur}
-                  placeholder="e.g., 'Keep responses under 3 sentences', 'Be extra candid and challenge cognitive bias', 'Use warm conversational tone without bullet points'..."
-                  rows={3}
-                  className="w-full text-xs p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 focus:border-zinc-400 dark:focus:border-zinc-500 focus:ring-1 focus:ring-zinc-400 focus:outline-hidden text-zinc-900 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-800/50 resize-none leading-relaxed transition-all"
-                  maxLength={500}
-                />
+                  label="Custom directives for Frankly"
+                  visuallyHidden
+                >
+                  <textarea
+                    id="custom-tone-directive-input"
+                    value={customTone}
+                    onChange={(e) => setCustomTone(e.target.value)}
+                    onBlur={handleCustomToneBlur}
+                    placeholder="e.g., 'Keep responses under 3 sentences', 'Be extra candid and challenge cognitive bias', 'Use warm conversational tone without bullet points'..."
+                    rows={3}
+                    className="w-full text-xs p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 focus:border-zinc-400 dark:focus:border-zinc-500 focus:ring-1 focus:ring-zinc-400 focus:outline-hidden text-zinc-900 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-800/50 resize-none leading-relaxed transition-all"
+                    maxLength={500}
+                  />
+                </FormField>
                 <div className="flex items-center justify-between text-[10px] text-zinc-400">
                   <span>Automatically saved on focus change</span>
                   <span>{customTone.length}/500</span>

@@ -8,6 +8,7 @@ import {
   ModalDialogTitle,
   ModalDialogDescription,
 } from '@/components/ui/ModalDialog';
+import { IconButton } from '@/components/ui/IconButton';
 
 interface PWAInstallButtonProps {
   className?: string;
@@ -105,14 +106,13 @@ export function PWAInstallButton({
               </ModalDialogDescription>
             </div>
           </div>
-          <button
-            type="button"
+          <IconButton
             onClick={() => setShowIOSModal(false)}
-            aria-label="Close install instructions"
-            className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100 cursor-pointer"
+            ariaLabel="Close install instructions"
+            className="p-1 text-zinc-400 hover:text-zinc-700 rounded-lg hover:bg-zinc-100"
           >
             <X className="w-4 h-4" />
-          </button>
+          </IconButton>
         </div>
 
         <div className="py-4 space-y-3.5 text-xs text-zinc-600">

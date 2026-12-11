@@ -44,6 +44,9 @@ import {
 } from '@/components/ui/ModalDialog';
 import { SelectableListItem } from '@/components/ui/SelectableListItem';
 import { IconActionButton } from '@/components/ui/IconActionButton';
+import { FormField } from '@/components/ui/FormField';
+import { ToggleButton } from '@/components/ui/ToggleButton';
+import { StatusRegion } from '@/components/ui/StatusRegion';
 
 const MOODS: { value: EntryMood; label: string; icon: string }[] = [
   { value: 'thoughtful', label: 'Thoughtful', icon: '🤔' },
@@ -700,33 +703,43 @@ export function Dashboard({
         </div>
 
         <div className="px-3 py-1.5 border-b border-zinc-200/50">
-          <div className="relative">
-            <Search className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1.5" />
-            <input
-              ref={searchInputRef}
-              id="sidebar-search-input"
-              type="text"
-              placeholder="Search reflections... (Mod+K)"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-8 pr-2.5 py-1 rounded-xl bg-zinc-200/50 focus:bg-white border border-transparent focus:border-zinc-300 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-hidden transition-all duration-150"
-            />
-          </div>
+          <FormField
+            id="sidebar-search-input"
+            label="Search reflections"
+            visuallyHidden
+            className="relative"
+          >
+            {({ id }) => (
+              <>
+                <Search aria-hidden="true" className="w-3.5 h-3.5 text-zinc-400 absolute left-2.5 top-1.5" />
+                <input
+                  ref={searchInputRef}
+                  id={id}
+                  type="text"
+                  placeholder="Search reflections... (Mod+K)"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="w-full pl-8 pr-2.5 py-1 rounded-xl bg-zinc-200/50 focus:bg-white border border-transparent focus:border-zinc-300 text-xs text-zinc-900 placeholder-zinc-400 focus:outline-hidden transition-all duration-150"
+                />
+              </>
+            )}
+          </FormField>
 
           <div className="flex items-center space-x-1 mt-1.5 overflow-x-auto pb-0.5 scrollbar-none text-[11px]">
             {[{ value: 'all', label: `All (${entries.length})`, icon: '' }, ...MOODS].map((m) => {
               const active = selectedMoodFilter === m.value;
               return (
-                <button
+                <ToggleButton
                   key={m.value}
                   id={`filter-mood-${m.value}`}
+                  pressed={active}
                   onClick={() => setSelectedMoodFilter(m.value)}
-                  className={`px-2 py-0.5 rounded-full border transition-all duration-150 shrink-0 ${
+                  className={`px-2 py-0.5 rounded-full border transition-all duration-150 shrink-0 cursor-pointer ${
                     active ? 'bg-zinc-900 text-zinc-50 border-zinc-900 font-medium' : 'bg-white/80 text-zinc-600 border-zinc-200/80 hover:bg-white'
                   }`}
                 >
-                  {m.icon && <span className="mr-0.5">{m.icon}</span>}{m.label}
-                </button>
+                  {m.icon && <span aria-hidden="true" className="mr-0.5">{m.icon}</span>}{m.label}
+                </ToggleButton>
               );
             })}
           </div>
@@ -915,21 +928,22 @@ export function Dashboard({
                   <ArrowLeft className="w-5 h-5" />
                 </button>
                 {(saveStatus === 'saving' || saveStatus === 'error' || (saveStatus === 'saved' && showSavedCheckmark)) && (
-                  <span
+                  <StatusRegion
+                    as="span"
                     id="mobile-autosave-indicator"
-                    aria-label={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error'}
+                    message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error'}
                     className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in ml-1"
                   >
                     {saveStatus === 'saved' && (
-                      <span className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none">✓</span>
+                      <span aria-hidden="true" className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none">✓</span>
                     )}
                     {saveStatus === 'saving' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
                     )}
                     {saveStatus === 'error' && (
-                      <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-rose-500" />
                     )}
-                  </span>
+                  </StatusRegion>
                 )}
               </div>
 
@@ -989,35 +1003,42 @@ export function Dashboard({
                     </button>
                   )}
                   <div className="flex items-center gap-1.5 shrink-0">
-                    <select
+                    <FormField
                       id="entry-mood-select"
-                      value={activeEntry.mood}
-                      onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
-                      className="h-7 text-xs px-2.5 rounded-full border border-zinc-200/80 bg-zinc-50 text-zinc-700 font-medium hover:bg-zinc-100 focus:outline-hidden shrink-0 cursor-pointer transition-colors"
-                      title="Select mood"
+                      label="Select mood"
+                      visuallyHidden
+                      className="inline-flex items-center shrink-0"
                     >
-                      {MOODS.map((m) => (
-                        <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
-                      ))}
-                    </select>
+                      <select
+                        id="entry-mood-select"
+                        value={activeEntry.mood}
+                        onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
+                        className="h-7 text-xs px-2.5 rounded-full border border-zinc-200/80 bg-zinc-50 text-zinc-700 font-medium hover:bg-zinc-100 focus:outline-hidden shrink-0 cursor-pointer transition-colors"
+                      >
+                        {MOODS.map((m) => (
+                          <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
+                        ))}
+                      </select>
+                    </FormField>
                     <LocationTag value={effectiveLocation} onChange={handleLocationChange} />
                   </div>
                   {(saveStatus === 'saving' || saveStatus === 'error' || (saveStatus === 'saved' && showSavedCheckmark)) && (
-                    <span
+                    <StatusRegion
+                      as="span"
                       id="desktop-autosave-indicator"
-                      aria-label={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error'}
+                      message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error saving'}
                       className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in px-1"
                     >
                       {saveStatus === 'saved' && (
-                        <span className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none" title="Saved">✓</span>
+                        <span aria-hidden="true" className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none" title="Saved">✓</span>
                       )}
                       {saveStatus === 'saving' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" title="Saving..." />
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" title="Saving..." />
                       )}
                       {saveStatus === 'error' && (
-                        <span className="w-1.5 h-1.5 rounded-full bg-rose-500" title="Error saving" />
+                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-rose-500" title="Error saving" />
                       )}
-                    </span>
+                    </StatusRegion>
                   )}
                 </div>
 
@@ -1145,7 +1166,12 @@ export function Dashboard({
               <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white">
                 <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-4 sm:pb-6 space-y-4 sm:space-y-6 bg-[#fafafa] overscroll-y-contain">
                   {/* Canvas Single Editable Title */}
-                  <div className="max-w-3xl mx-auto pt-2 pb-1">
+                  <FormField
+                    id="entry-title-input"
+                    label="Reflection title"
+                    visuallyHidden
+                    className="max-w-3xl mx-auto pt-2 pb-1"
+                  >
                     <input
                       id="entry-title-input"
                       type="text"
@@ -1155,7 +1181,7 @@ export function Dashboard({
                       placeholder="Untitled Reflection"
                       className="w-full text-xl sm:text-2xl font-bold tracking-tight text-zinc-900 placeholder:text-zinc-300 placeholder:font-semibold bg-transparent border-none outline-none focus:outline-none focus:ring-0 p-0 transition-colors"
                     />
-                  </div>
+                  </FormField>
 
                   {activeEntry.messages.length === 0 ? (
                     <div className="max-w-2xl mx-auto text-center py-6 sm:py-10 flex flex-col items-center">
@@ -1415,34 +1441,44 @@ export function Dashboard({
                         </div>
                       </div>
 
-                      <div className="relative">
-                        <textarea
-                          ref={inputRef}
-                          id="reflection-input-textarea"
-                          rows={2}
-                          value={promptInput}
-                          onChange={(e) => setPromptInput(e.target.value)}
-                          onBlur={flushPendingSync}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && !e.shiftKey) {
-                              e.preventDefault();
-                              handleSendPrompt();
-                            }
-                          }}
-                          placeholder="What's on your mind? Type to reflect..."
-                          className="w-full rounded-2xl bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none focus:border-none pl-2 pr-12 py-2.5 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all resize-none leading-relaxed"
-                        />
+                      <FormField
+                        id="reflection-input-textarea"
+                        label="Write your reflection"
+                        visuallyHidden
+                        className="relative"
+                      >
+                        {({ id }) => (
+                          <>
+                            <textarea
+                              ref={inputRef}
+                              id={id}
+                              rows={2}
+                              value={promptInput}
+                              onChange={(e) => setPromptInput(e.target.value)}
+                              onBlur={flushPendingSync}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                  e.preventDefault();
+                                  handleSendPrompt();
+                                }
+                              }}
+                              placeholder="What's on your mind? Type to reflect..."
+                              className="w-full rounded-2xl bg-transparent border-none outline-none ring-0 focus:ring-0 focus:outline-none focus:border-none pl-2 pr-12 py-2.5 text-xs sm:text-sm text-zinc-900 placeholder:text-zinc-400 transition-all resize-none leading-relaxed"
+                            />
 
-                        <button
-                          id="send-reflection-btn"
-                          onClick={() => handleSendPrompt()}
-                          disabled={!promptInput.trim() || isGenerating}
-                          aria-label="Send reflection to Frankly"
-                          className="absolute right-2.5 bottom-3.5 p-1.5 rounded-full bg-zinc-900 hover:bg-black active:scale-95 text-white disabled:opacity-30 disabled:hover:bg-zinc-900 transition-all duration-150 shadow-2xs cursor-pointer"
-                        >
-                          {isGenerating ? <RefreshCw className="w-3.5 h-3.5 animate-spin" /> : <Send className="w-3.5 h-3.5" />}
-                        </button>
-                      </div>
+                            <button
+                              type="button"
+                              id="send-reflection-btn"
+                              onClick={() => handleSendPrompt()}
+                              disabled={!promptInput.trim() || isGenerating}
+                              aria-label="Send reflection to Frankly"
+                              className="absolute right-2.5 bottom-3.5 p-1.5 rounded-full bg-zinc-900 hover:bg-black active:scale-95 text-white disabled:opacity-30 disabled:hover:bg-zinc-900 transition-all duration-150 shadow-2xs cursor-pointer"
+                            >
+                              {isGenerating ? <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 animate-spin" /> : <Send aria-hidden="true" className="w-3.5 h-3.5" />}
+                            </button>
+                          </>
+                        )}
+                      </FormField>
                       
                       {/* Editor Footer: Soft Word & Character Count + Save & Finish */}
                       <div id="editor-footer-bar" className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 pt-0.5">
@@ -1539,8 +1575,11 @@ export function Dashboard({
                 <div className="bg-white rounded-2xl p-3.5 border border-zinc-200/80 shadow-2xs space-y-3">
                   <span className="text-xs font-semibold text-zinc-900 block">Reflection Metadata</span>
                   <div className="space-y-2.5 text-xs">
-                    <div className="flex items-center justify-between">
-                      <span className="text-zinc-500 text-[11px]">Current Mood</span>
+                    <FormField
+                      label="Current Mood"
+                      className="flex items-center justify-between"
+                      labelClassName="text-zinc-500 text-[11px]"
+                    >
                       <select
                         value={activeEntry.mood}
                         onChange={(e) => handleUpdateMetadata({ mood: e.target.value as EntryMood })}
@@ -1550,7 +1589,7 @@ export function Dashboard({
                           <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
                         ))}
                       </select>
-                    </div>
+                    </FormField>
 
                     <div className="flex items-center justify-between">
                       <span className="text-zinc-500 text-[11px]">Location</span>
@@ -1731,10 +1770,11 @@ export function Dashboard({
             {/* Sheet Controls */}
             <div className="space-y-3 text-xs">
               {/* Mood Picker */}
-              <div>
-                <label htmlFor="mobile-entry-mood-select" className="block text-[11px] font-medium text-zinc-500 mb-1">
-                  Mood
-                </label>
+              <FormField
+                id="mobile-entry-mood-select"
+                label="Mood"
+                labelClassName="block text-[11px] font-medium text-zinc-500 mb-1"
+              >
                 <select
                   id="mobile-entry-mood-select"
                   value={activeEntry.mood}
@@ -1745,13 +1785,13 @@ export function Dashboard({
                     <option key={m.value} value={m.value}>{m.icon} {m.label}</option>
                   ))}
                 </select>
-              </div>
+              </FormField>
 
               {/* Location Tag */}
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <span className="block text-[11px] font-medium text-zinc-500 mb-1">
                   Location
-                </label>
+                </span>
                 <div className="flex items-center">
                   <LocationTag value={effectiveLocation} onChange={handleLocationChange} />
                 </div>
@@ -1759,12 +1799,13 @@ export function Dashboard({
 
               {/* AI Personality Setting */}
               <div>
-                <label className="block text-[11px] font-medium text-zinc-500 mb-1">
+                <span id="mobile-sheet-tone-label" className="block text-[11px] font-medium text-zinc-500 mb-1">
                   AI Personality
-                </label>
+                </span>
                 <button
                   type="button"
                   id="mobile-sheet-tone-btn"
+                  aria-labelledby="mobile-sheet-tone-label mobile-sheet-tone-value"
                   onClick={() => {
                     setMobileMenuOpen(false);
                     setIsPersonalitySettingsOpen(true);
@@ -1772,10 +1813,10 @@ export function Dashboard({
                   className="w-full flex items-center justify-between px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 font-medium transition-colors cursor-pointer"
                 >
                   <div className="flex items-center space-x-2">
-                    <Sliders className="w-3.5 h-3.5 text-zinc-500" />
-                    <span>{getPersonaLabel(preferences.personality)}</span>
+                    <Sliders aria-hidden="true" className="w-3.5 h-3.5 text-zinc-500" />
+                    <span id="mobile-sheet-tone-value">{getPersonaLabel(preferences.personality)}</span>
                   </div>
-                  <Sliders className="w-3.5 h-3.5 text-zinc-400" />
+                  <Sliders aria-hidden="true" className="w-3.5 h-3.5 text-zinc-400" />
                 </button>
               </div>
 

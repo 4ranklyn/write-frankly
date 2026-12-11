@@ -4,6 +4,11 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { SelectableListItem } from '@/components/ui/SelectableListItem';
 import { IconActionButton } from '@/components/ui/IconActionButton';
 import { RadioCardGroup } from '@/components/ui/RadioCardGroup';
+import { FormField } from '@/components/ui/FormField';
+import { IconButton } from '@/components/ui/IconButton';
+import { ToggleButton } from '@/components/ui/ToggleButton';
+import { StatusRegion } from '@/components/ui/StatusRegion';
+import { NotificationToggle } from '@/components/NotificationSettings';
 
 describe('Accessible UI Primitives Rendered HTML Semantics', () => {
   it('renders SelectableListItem as <li> containing <button type="button"> with aria-current="true" when selected', () => {
@@ -98,5 +103,98 @@ describe('Accessible UI Primitives Rendered HTML Semantics', () => {
     expect(html).toContain('for="persona-group-pragmatic_coach"');
     expect(html).toContain('pragmatic_coach:selected');
     expect(html).toContain('warm_confidant:unselected');
+  });
+
+  it('renders FormField with auto-generated useId() binding <label htmlFor> to child <select>', () => {
+    const html = renderToStaticMarkup(
+      <FormField label="Current Mood" labelClassName="text-zinc-500">
+        <select defaultValue="thoughtful">
+          <option value="thoughtful">Thoughtful</option>
+        </select>
+      </FormField>
+    );
+
+    const forMatch = html.match(/<label for="([^"]+)"[^>]*>Current Mood<\/label>/);
+    expect(forMatch).not.toBeNull();
+    const generatedId = forMatch![1];
+    expect(generatedId.length).toBeGreaterThan(0);
+    expect(html).toContain(`<select id="${generatedId}"`);
+  });
+
+  it('renders FormField with explicit id, visuallyHidden sr-only label, and render-prop children', () => {
+    const html = renderToStaticMarkup(
+      <FormField id="sidebar-search-input" label="Search reflections" visuallyHidden>
+        {({ id }) => <input id={id} type="text" placeholder="Search..." />}
+      </FormField>
+    );
+
+    expect(html).toContain('<label for="sidebar-search-input" class="sr-only">Search reflections</label>');
+    expect(html).toContain('<input id="sidebar-search-input" type="text"');
+  });
+
+  it('renders IconButton with type="button", aria-label, focus-visible ring, and aria-hidden icon wrapper', () => {
+    const html = renderToStaticMarkup(
+      <IconButton ariaLabel="Close install instructions" className="p-1">
+        <svg data-icon="close" />
+      </IconButton>
+    );
+
+    expect(html).toContain('<button type="button" aria-label="Close install instructions"');
+    expect(html).toContain('focus-visible:ring-2');
+    expect(html).toContain('<span aria-hidden="true"');
+  });
+
+  it('renders ToggleButton with type="button" and aria-pressed reflecting pressed prop', () => {
+    const pressedHtml = renderToStaticMarkup(
+      <ToggleButton id="filter-mood-all" pressed={true}>
+        All
+      </ToggleButton>
+    );
+    const unpressedHtml = renderToStaticMarkup(
+      <ToggleButton id="filter-mood-grateful" pressed={false}>
+        Grateful
+      </ToggleButton>
+    );
+
+    expect(pressedHtml).toContain('<button type="button" aria-pressed="true"');
+    expect(pressedHtml).toContain('id="filter-mood-all"');
+    expect(pressedHtml).toContain('focus-visible:ring-2');
+    expect(unpressedHtml).toContain('<button type="button" aria-pressed="false"');
+    expect(unpressedHtml).toContain('id="filter-mood-grateful"');
+  });
+
+  it('renders StatusRegion with role="status", aria-live="polite", sr-only message, and no aria-label', () => {
+    const divHtml = renderToStaticMarkup(
+      <StatusRegion id="debrief-loading-shimmer" message="AI is generating reflection debrief">
+        <div aria-hidden="true">dots</div>
+      </StatusRegion>
+    );
+    const spanHtml = renderToStaticMarkup(
+      <StatusRegion as="span" id="desktop-autosave-indicator" message="Saved">
+        <span aria-hidden="true">✓</span>
+      </StatusRegion>
+    );
+
+    expect(divHtml).toContain('<div role="status" aria-live="polite" aria-atomic="true" id="debrief-loading-shimmer">');
+    expect(divHtml).toContain('<span class="sr-only">AI is generating reflection debrief</span>');
+    expect(divHtml).not.toContain('aria-label=');
+
+    expect(spanHtml).toContain('<span role="status" aria-live="polite" aria-atomic="true" id="desktop-autosave-indicator">');
+    expect(spanHtml).toContain('<span class="sr-only">Saved</span>');
+    expect(spanHtml).not.toContain('aria-label=');
+  });
+
+  it('renders NotificationToggle with aria-pressed and stable accessible name in both states', () => {
+    const enabledHtml = renderToStaticMarkup(
+      <NotificationToggle enabled={true} onToggle={() => {}} />
+    );
+    const disabledHtml = renderToStaticMarkup(
+      <NotificationToggle enabled={false} onToggle={() => {}} />
+    );
+
+    expect(enabledHtml).toContain('aria-pressed="true"');
+    expect(enabledHtml).toContain('aria-label="Sync to Channel"');
+    expect(disabledHtml).toContain('aria-pressed="false"');
+    expect(disabledHtml).toContain('aria-label="Sync to Channel"');
   });
 });

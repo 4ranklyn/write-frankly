@@ -10,6 +10,8 @@ import ReactMarkdown from 'react-markdown';
 import { PersonalitySettings } from '@/components/PersonalitySettings';
 import { getStoredUserPreferences, saveUserPreferences } from '@/lib/journal-service';
 import { ModalDialog, ModalDialogTitle } from '@/components/ui/ModalDialog';
+import { FormField } from '@/components/ui/FormField';
+import { StatusRegion } from '@/components/ui/StatusRegion';
 
 interface CheckInHubProps {
   entry?: JournalEntry | null;
@@ -530,21 +532,21 @@ export function CheckInHub({
 
           {isLoading && debriefPhase !== 'streaming' && (
             <div className="flex items-start space-x-2 animate-in fade-in duration-200">
-              <div
+              <StatusRegion
                 id="debrief-loading-shimmer"
-                aria-label="AI is generating reflection debrief"
+                message="AI is generating reflection debrief"
                 className="px-4 py-3 rounded-2xl bg-neutral-800/80 border border-neutral-700/60 text-neutral-300 rounded-tl-xs flex items-center space-x-3 shadow-xs"
               >
-                <div className="relative flex items-center justify-center">
+                <div aria-hidden="true" className="relative flex items-center justify-center">
                   <span className="w-2.5 h-2.5 rounded-full bg-amber-400/40 animate-ping absolute" />
                   <span className="w-2 h-2 rounded-full bg-amber-400/90" />
                 </div>
-                <div className="flex items-center space-x-1.5 py-0.5">
+                <div aria-hidden="true" className="flex items-center space-x-1.5 py-0.5">
                   <span className="w-1.5 h-1.5 rounded-full bg-neutral-400/70 animate-pulse [animation-duration:1.2s] [animation-delay:0ms]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-neutral-400/70 animate-pulse [animation-duration:1.2s] [animation-delay:200ms]" />
                   <span className="w-1.5 h-1.5 rounded-full bg-neutral-400/70 animate-pulse [animation-duration:1.2s] [animation-delay:400ms]" />
                 </div>
-              </div>
+              </StatusRegion>
             </div>
           )}
 
@@ -553,35 +555,45 @@ export function CheckInHub({
 
         {/* Input Composer */}
         <div className="pt-2 shrink-0 border-t border-neutral-800/80">
-          <div className="relative flex items-end">
-            <textarea
-              id="checkin-hub-input-textarea"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter' && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend();
-                }
-              }}
-              placeholder="Speak candidly with Frankly... (Enter to send, Shift+Enter for newline)"
-              className="w-full resize-none bg-neutral-800/90 border border-neutral-700/90 focus:border-neutral-500 rounded-2xl pl-3.5 pr-12 py-2.5 text-xs sm:text-sm text-neutral-100 placeholder-neutral-500 focus:outline-hidden focus:ring-1 focus:ring-neutral-500 transition-all leading-relaxed"
-              rows={2}
-            />
-            <button
-              id="send-checkin-message-btn"
-              onClick={handleSend}
-              disabled={!input.trim() || isLoading}
-              aria-label="Send message to Frankly"
-              className="absolute right-2.5 bottom-2.5 p-1.5 rounded-full bg-white hover:bg-neutral-200 text-neutral-900 disabled:opacity-30 disabled:hover:bg-white transition-all cursor-pointer shadow-xs"
-            >
-              {isLoading ? (
-                <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-              ) : (
-                <Send className="w-3.5 h-3.5" />
-              )}
-            </button>
-          </div>
+          <FormField
+            id="checkin-hub-input-textarea"
+            label="Message Frankly"
+            visuallyHidden
+            className="relative flex items-end"
+          >
+            {({ id }) => (
+              <>
+                <textarea
+                  id={id}
+                  value={input}
+                  onChange={(e) => setInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSend();
+                    }
+                  }}
+                  placeholder="Speak candidly with Frankly... (Enter to send, Shift+Enter for newline)"
+                  className="w-full resize-none bg-neutral-800/90 border border-neutral-700/90 focus:border-neutral-500 rounded-2xl pl-3.5 pr-12 py-2.5 text-xs sm:text-sm text-neutral-100 placeholder-neutral-500 focus:outline-hidden focus:ring-1 focus:ring-neutral-500 transition-all leading-relaxed"
+                  rows={2}
+                />
+                <button
+                  type="button"
+                  id="send-checkin-message-btn"
+                  onClick={handleSend}
+                  disabled={!input.trim() || isLoading}
+                  aria-label="Send message to Frankly"
+                  className="absolute right-2.5 bottom-2.5 p-1.5 rounded-full bg-white hover:bg-neutral-200 text-neutral-900 disabled:opacity-30 disabled:hover:bg-white transition-all cursor-pointer shadow-xs"
+                >
+                  {isLoading ? (
+                    <RefreshCw aria-hidden="true" className="w-3.5 h-3.5 animate-spin" />
+                  ) : (
+                    <Send aria-hidden="true" className="w-3.5 h-3.5" />
+                  )}
+                </button>
+              </>
+            )}
+          </FormField>
           <div className="mt-1.5 flex items-center justify-between text-[11px] text-neutral-500 px-1">
             <span>Esc to close · Enter to send</span>
             <span>Frankly Debrief</span>
