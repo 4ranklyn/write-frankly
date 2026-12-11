@@ -3,12 +3,17 @@ import {
   doc,
   setDoc,
   getDoc,
+  getDocs,
   deleteDoc,
   updateDoc,
   onSnapshot,
   query,
   orderBy,
+  limit,
+  startAfter,
   Unsubscribe,
+  QueryDocumentSnapshot,
+  DocumentData,
 } from 'firebase/firestore';
 import { db, auth } from './firebase';
 import { JournalEntry, ChatMessage, UserPreferences, AIPersonality, normalizePersonality } from '@/types/journal';
@@ -370,6 +375,8 @@ export async function decryptTags(rawTags: unknown, userId: string): Promise<str
 
 /**
  * Decrypts a raw Firestore (or local mirror) entry document into a plaintext JournalEntry.
+ * All encrypted fields (messages, title, initialThought, location, summary, mood, tags)
+ * are decrypted concurrently to minimize per-document latency.
  */
 export async function decryptEntryDocument(
   docId: string,
@@ -378,34 +385,44 @@ export async function decryptEntryDocument(
 ): Promise<JournalEntry> {
   const rawMessages = Array.isArray(data.messages) ? data.messages : [];
 
-  const decryptedMessages = await Promise.all(
-    rawMessages.map(async (msg: ChatMessage) => ({
-      ...msg,
-      content: await decryptString(msg.content, userId),
-    }))
-  );
+  const [
+    decryptedMessages,
+    rawTitle,
+    decryptedInitialThought,
+    decryptedLocation,
+    decryptedSummary,
+    rawMood,
+    decryptedTags,
+  ] = await Promise.all([
+    Promise.all(
+      rawMessages.map(async (msg: ChatMessage) => ({
+        ...msg,
+        content: await decryptString(msg.content, userId),
+      }))
+    ),
+    typeof data.title === 'string' && data.title
+      ? decryptString(data.title, userId)
+      : Promise.resolve(''),
+    typeof data.initialThought === 'string' && data.initialThought
+      ? decryptString(data.initialThought, userId)
+      : Promise.resolve(''),
+    typeof data.location === 'string' && data.location
+      ? decryptString(data.location, userId)
+      : Promise.resolve(undefined),
+    typeof data.summary === 'string' && data.summary
+      ? decryptString(data.summary, userId)
+      : Promise.resolve(''),
+    typeof data.mood === 'string' && data.mood
+      ? decryptString(data.mood, userId)
+      : Promise.resolve(''),
+    decryptTags(data.tags, userId),
+  ]);
 
-  const rawTitle = typeof data.title === 'string' && data.title
-    ? await decryptString(data.title, userId)
-    : '';
   const cleanTitle = rawTitle === 'Untitled Reflection' || !rawTitle ? '' : rawTitle;
-  const decryptedInitialThought = typeof data.initialThought === 'string' && data.initialThought
-    ? await decryptString(data.initialThought, userId)
-    : '';
-  const decryptedLocation = typeof data.location === 'string' && data.location
-    ? await decryptString(data.location, userId)
-    : undefined;
-  const decryptedSummary = typeof data.summary === 'string' && data.summary
-    ? await decryptString(data.summary, userId)
-    : '';
-  const rawMood = typeof data.mood === 'string' && data.mood
-    ? await decryptString(data.mood, userId)
-    : '';
   const decryptedMood: JournalEntry['mood'] =
     rawMood && rawMood !== '[[Decryption Failed]]'
       ? (rawMood as JournalEntry['mood'])
       : 'thoughtful';
-  const decryptedTags = await decryptTags(data.tags, userId);
 
   return {
     id: docId,
@@ -444,17 +461,64 @@ function saveLocalEntries(userId: string, entries: Record<string, unknown>[]): v
   }
 }
 
+export const DEFAULT_ENTRIES_PAGE_SIZE = 30;
+
+export type JournalEntriesCursor = QueryDocumentSnapshot<DocumentData>;
+
+export interface SubscribeEntriesMeta {
+  lastVisible: JournalEntriesCursor | null;
+  hasMore: boolean;
+  pageSize: number;
+}
+
+export interface SubscribeEntriesOptions {
+  pageSize?: number;
+}
+
+export interface JournalEntriesPage {
+  entries: JournalEntry[];
+  lastVisible: JournalEntriesCursor | null;
+  hasMore: boolean;
+}
+
 /**
- * Subscribes to realtime updates of all journal entries for an authenticated user.
- * Isolated strictly to /users/{userId}/entries.
+ * Merges realtime entries with paginated older entries, deduplicating by entry ID
+ * (giving precedence to realtime updates and any active pendingSyncEntry) and
+ * returning entries in strict descending `updatedAt` order.
+ */
+export function mergeJournalEntries(
+  realtimeEntries: JournalEntry[],
+  olderEntries: JournalEntry[],
+  pendingSyncEntry?: JournalEntry | null
+): JournalEntry[] {
+  const byId = new Map<string, JournalEntry>();
+  for (const entry of olderEntries) {
+    byId.set(entry.id, entry);
+  }
+  for (const entry of realtimeEntries) {
+    byId.set(entry.id, entry);
+  }
+  if (pendingSyncEntry && byId.has(pendingSyncEntry.id)) {
+    byId.set(pendingSyncEntry.id, pendingSyncEntry);
+  }
+  return Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt);
+}
+
+/**
+ * Subscribes to realtime updates of the most recent page of journal entries for an authenticated user.
+ * Isolated strictly to /users/{userId}/entries, bounded by `limit(pageSize)`, and decrypts only
+ * `snapshot.docChanges()` incrementally with a per-subscription cache and sequence guard.
  */
 export function subscribeToUserEntries(
   userId: string,
-  onData: (entries: JournalEntry[]) => void,
-  onError: (error: Error) => void
+  onData: (entries: JournalEntry[], meta?: SubscribeEntriesMeta) => void,
+  onError: (error: Error) => void,
+  options?: SubscribeEntriesOptions
 ): Unsubscribe {
+  const pageSize = Math.max(1, Math.floor(options?.pageSize ?? DEFAULT_ENTRIES_PAGE_SIZE));
+
   if (!userId) {
-    onData([]);
+    onData([], { lastVisible: null, hasMore: false, pageSize });
     return () => {};
   }
 
@@ -464,7 +528,7 @@ export function subscribeToUserEntries(
       const list = (getLocalEntries(userId) as unknown as JournalEntry[]).sort(
         (a, b) => b.updatedAt - a.updatedAt
       );
-      onData(list);
+      onData(list, { lastVisible: null, hasMore: false, pageSize });
     };
     loadGuest();
 
@@ -493,30 +557,147 @@ export function subscribeToUserEntries(
 
   try {
     const entriesRef = collection(db, 'users', userId, 'entries');
-    const q = query(entriesRef, orderBy('updatedAt', 'desc'));
+    const q = query(entriesRef, orderBy('updatedAt', 'desc'), limit(pageSize));
+    const decryptedCache = new Map<string, JournalEntry>();
+    let latestSeq = 0;
+    let isUnsubscribed = false;
 
-    return onSnapshot(
+    const unsubscribe = onSnapshot(
       q,
       async (snapshot) => {
-        const entries: JournalEntry[] = [];
-        for (const docSnapshot of snapshot.docs) {
-          const data = docSnapshot.data() as Record<string, unknown>;
-          entries.push(await decryptEntryDocument(docSnapshot.id, data, userId));
+        const seq = ++latestSeq;
+        const changes = typeof snapshot.docChanges === 'function' ? snapshot.docChanges() : null;
+        const toDecrypt: Array<{ id: string; data: Record<string, unknown> }> = [];
+        const toDecryptIds = new Set<string>();
+        const removedIds: string[] = [];
+
+        if (changes) {
+          for (const change of changes) {
+            if (change.type === 'removed') {
+              removedIds.push(change.doc.id);
+            } else if (!toDecryptIds.has(change.doc.id)) {
+              toDecrypt.push({
+                id: change.doc.id,
+                data: change.doc.data() as Record<string, unknown>,
+              });
+              toDecryptIds.add(change.doc.id);
+            }
+          }
         }
-        onData(entries);
+
+        // Ensure any doc in snapshot.docs not yet cached (e.g. if an earlier snapshot
+        // is still in flight or docChanges was unavailable) is decrypted.
+        for (const docSnapshot of snapshot.docs) {
+          if (!decryptedCache.has(docSnapshot.id) && !toDecryptIds.has(docSnapshot.id)) {
+            toDecrypt.push({
+              id: docSnapshot.id,
+              data: docSnapshot.data() as Record<string, unknown>,
+            });
+            toDecryptIds.add(docSnapshot.id);
+          }
+        }
+
+        const decryptedUpdates = await Promise.all(
+          toDecrypt.map((item) => decryptEntryDocument(item.id, item.data, userId))
+        );
+
+        // Guard against out-of-order async snapshot resolution or post-unsubscribe delivery
+        if (isUnsubscribed || seq !== latestSeq) {
+          return;
+        }
+
+        for (const id of removedIds) {
+          decryptedCache.delete(id);
+        }
+        for (const entry of decryptedUpdates) {
+          decryptedCache.set(entry.id, entry);
+        }
+
+        const orderedEntries: JournalEntry[] = [];
+        const activeIds = new Set<string>();
+        for (const docSnapshot of snapshot.docs) {
+          const cached = decryptedCache.get(docSnapshot.id);
+          if (cached) {
+            orderedEntries.push(cached);
+            activeIds.add(docSnapshot.id);
+          }
+        }
+
+        // Prune any cache entries no longer present in the bounded realtime window
+        for (const cachedId of Array.from(decryptedCache.keys())) {
+          if (!activeIds.has(cachedId)) {
+            decryptedCache.delete(cachedId);
+          }
+        }
+
+        const lastVisible =
+          snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null;
+        const hasMore = snapshot.docs.length >= pageSize;
+
+        onData(orderedEntries, { lastVisible, hasMore, pageSize });
       },
       async (err) => {
         console.error('Error fetching Firestore user entries:', err);
         const list = await loadDecryptedLocalFallback();
-        onData(list);
-        onError(err);
+        if (!isUnsubscribed) {
+          onData(list, { lastVisible: null, hasMore: false, pageSize });
+          onError(err);
+        }
       }
     );
+
+    return () => {
+      isUnsubscribed = true;
+      decryptedCache.clear();
+      unsubscribe();
+    };
   } catch (err: unknown) {
     console.error('Firestore init error:', err);
-    void loadDecryptedLocalFallback().then(onData);
+    void loadDecryptedLocalFallback().then((list) =>
+      onData(list, { lastVisible: null, hasMore: false, pageSize })
+    );
     return () => {};
   }
+}
+
+/**
+ * Fetches the next page of older journal entries for an authenticated user using
+ * cursor-based pagination (`orderBy('updatedAt', 'desc')`, `startAfter(cursor)`, `limit(pageSize)`).
+ */
+export async function fetchOlderUserEntries(
+  userId: string,
+  cursor: JournalEntriesCursor | null,
+  pageSize: number = DEFAULT_ENTRIES_PAGE_SIZE
+): Promise<JournalEntriesPage> {
+  if (!userId || userId.startsWith('guest_') || !cursor) {
+    return { entries: [], lastVisible: null, hasMore: false };
+  }
+
+  const safePageSize = Math.max(1, Math.floor(pageSize));
+  const entriesRef = collection(db, 'users', userId, 'entries');
+  const q = query(
+    entriesRef,
+    orderBy('updatedAt', 'desc'),
+    startAfter(cursor),
+    limit(safePageSize)
+  );
+
+  const snapshot = await getDocs(q);
+  const entries = await Promise.all(
+    snapshot.docs.map((docSnapshot) =>
+      decryptEntryDocument(
+        docSnapshot.id,
+        docSnapshot.data() as Record<string, unknown>,
+        userId
+      )
+    )
+  );
+
+  const lastVisible =
+    snapshot.docs.length > 0 ? snapshot.docs[snapshot.docs.length - 1] : null;
+  const hasMore = snapshot.docs.length >= safePageSize;
+
+  return { entries, lastVisible, hasMore };
 }
 
 /**

@@ -14,7 +14,15 @@ import {
   getStartersForPersonality,
   STARTERS_BY_PERSONALITY,
 } from '@/types/journal';
-import { subscribeToUserEntries, saveJournalEntry, deleteJournalEntry } from '@/lib/journal-service';
+import {
+  subscribeToUserEntries,
+  saveJournalEntry,
+  deleteJournalEntry,
+  fetchOlderUserEntries,
+  mergeJournalEntries,
+  DEFAULT_ENTRIES_PAGE_SIZE,
+  JournalEntriesCursor,
+} from '@/lib/journal-service';
 import { applyDebriefMessagesToEntry, resolveLatestEntry } from '@/lib/debrief-messages';
 import { getCurrentTimestamp, generateUniqueId, formatDateTime, formatTimeOnly, formatDisplayLocation } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
@@ -47,6 +55,7 @@ import { IconActionButton } from '@/components/ui/IconActionButton';
 import { FormField } from '@/components/ui/FormField';
 import { ToggleButton } from '@/components/ui/ToggleButton';
 import { StatusRegion } from '@/components/ui/StatusRegion';
+import { FOCUS_VISIBLE_RING_CLASSES } from '@/components/ui/focus-styles';
 
 const MOODS: { value: EntryMood; label: string; icon: string }[] = [
   { value: 'thoughtful', label: 'Thoughtful', icon: '🤔' },
@@ -76,6 +85,10 @@ export function Dashboard({
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
   const [currentLocation, setCurrentLocation] = useState<string | undefined>(undefined);
+  const [olderCursor, setOlderCursor] = useState<JournalEntriesCursor | null>(null);
+  const [hasMoreEntries, setHasMoreEntries] = useState<boolean>(false);
+  const [isLoadingOlder, setIsLoadingOlder] = useState<boolean>(false);
+  const [loadOlderError, setLoadOlderError] = useState<string | null>(null);
 
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedMoodFilter, setSelectedMoodFilter] = useState<string>('all');
@@ -120,6 +133,10 @@ export function Dashboard({
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const pendingSyncEntryRef = useRef<JournalEntry | null>(null);
+  const realtimeEntriesRef = useRef<JournalEntry[]>([]);
+  const olderEntriesRef = useRef<JournalEntry[]>([]);
+  const hasLoadedOlderPagesRef = useRef<boolean>(false);
+  const activeUserIdRef = useRef<string | null>(null);
   const entriesRef = useRef<JournalEntry[]>(entries);
   const guestEntryRef = useRef<JournalEntry | null>(guestEntry);
   const checkInTargetEntryRef = useRef<JournalEntry | null>(checkInTargetEntry);
@@ -215,26 +232,91 @@ export function Dashboard({
       migrate();
     }
     
-    return subscribeToUserEntries(
+    activeUserIdRef.current = user.uid;
+    realtimeEntriesRef.current = [];
+    olderEntriesRef.current = [];
+    hasLoadedOlderPagesRef.current = false;
+
+    const unsubscribe = subscribeToUserEntries(
       user.uid,
-      (userEntries) => {
-        setEntries((prevEntries) => {
-          // If we have pending edits, ensure the incoming data doesn't overwrite them
-          if (pendingSyncEntryRef.current) {
-            return userEntries.map(e => 
-              e.id === pendingSyncEntryRef.current?.id ? pendingSyncEntryRef.current : e
-            );
-          }
-          return userEntries;
-        });
-        setSelectedEntryId((prev) => (prev && userEntries.some((e) => e.id === prev) ? prev : userEntries[0]?.id || null));
+      (userEntries, meta) => {
+        realtimeEntriesRef.current = userEntries;
+
+        // If an older loaded entry was edited and promoted into the realtime window,
+        // prune its older copy so only the latest realtime version remains.
+        if (olderEntriesRef.current.length > 0) {
+          const realtimeIds = new Set(userEntries.map((e) => e.id));
+          olderEntriesRef.current = olderEntriesRef.current.filter((e) => !realtimeIds.has(e.id));
+        }
+
+        if (!hasLoadedOlderPagesRef.current) {
+          setOlderCursor(meta?.lastVisible ?? null);
+          setHasMoreEntries(Boolean(meta?.hasMore));
+        }
+
+        const merged = mergeJournalEntries(
+          realtimeEntriesRef.current,
+          olderEntriesRef.current,
+          pendingSyncEntryRef.current
+        );
+        setEntries(merged);
+        setSelectedEntryId((prev) =>
+          prev && merged.some((e) => e.id === prev) ? prev : merged[0]?.id || null
+        );
       },
       (err) => {
         setErrorMessage(`Firestore synchronization error: ${err.message}`);
         setSaveStatus('error');
-      }
+      },
+      { pageSize: DEFAULT_ENTRIES_PAGE_SIZE }
     );
+
+    return () => {
+      unsubscribe();
+      realtimeEntriesRef.current = [];
+      olderEntriesRef.current = [];
+      hasLoadedOlderPagesRef.current = false;
+    };
   }, [user, isGuest, guestEntry]);
+
+  const handleLoadOlderEntries = async () => {
+    if (!user || isGuest || isLoadingOlder || !hasMoreEntries || !olderCursor) return;
+
+    const targetUid = user.uid;
+    setIsLoadingOlder(true);
+    setLoadOlderError(null);
+    try {
+      const page = await fetchOlderUserEntries(
+        targetUid,
+        olderCursor,
+        DEFAULT_ENTRIES_PAGE_SIZE
+      );
+      if (activeUserIdRef.current !== targetUid) return;
+
+      hasLoadedOlderPagesRef.current = true;
+      olderEntriesRef.current = mergeJournalEntries(
+        olderEntriesRef.current,
+        page.entries
+      );
+      setOlderCursor(page.lastVisible);
+      setHasMoreEntries(page.hasMore);
+
+      const merged = mergeJournalEntries(
+        realtimeEntriesRef.current,
+        olderEntriesRef.current,
+        pendingSyncEntryRef.current
+      );
+      setEntries(merged);
+    } catch (err: unknown) {
+      if (activeUserIdRef.current !== targetUid) return;
+      console.error('Failed to load older reflections:', err);
+      setLoadOlderError('Could not load older reflections. Please try again.');
+    } finally {
+      if (activeUserIdRef.current === targetUid) {
+        setIsLoadingOlder(false);
+      }
+    }
+  };
 
   const activeEntry = useMemo(() => entries.find((e) => e.id === selectedEntryId) || null, [entries, selectedEntryId]);
 
@@ -587,9 +669,16 @@ export function Dashboard({
         pendingSyncEntryRef.current = null;
       }
       await deleteJournalEntry(user.uid, entryId);
+      realtimeEntriesRef.current = realtimeEntriesRef.current.filter((e) => e.id !== entryId);
+      olderEntriesRef.current = olderEntriesRef.current.filter((e) => e.id !== entryId);
+      const remaining = mergeJournalEntries(
+        realtimeEntriesRef.current,
+        olderEntriesRef.current,
+        pendingSyncEntryRef.current
+      );
+      setEntries(remaining);
       setDeleteConfirmId(null);
       if (selectedEntryId === entryId) {
-        const remaining = entries.filter((e) => e.id !== entryId);
         setSelectedEntryId(remaining[0]?.id || null);
       }
     } catch {
@@ -743,6 +832,16 @@ export function Dashboard({
               );
             })}
           </div>
+          {!isGuest && hasMoreEntries && (searchQuery.trim().length > 0 || selectedMoodFilter !== 'all') && (
+            <p
+              id="partial-archive-search-notice"
+              className="mt-1.5 text-[10.5px] text-zinc-500 leading-snug"
+              role="status"
+              aria-live="polite"
+            >
+              Searching {entries.length} loaded reflections. Load older reflections below to include earlier entries.
+            </p>
+          )}
         </div>
 
         <div className="flex-1 overflow-y-auto px-2.5 py-2 space-y-1.5">
@@ -824,6 +923,37 @@ export function Dashboard({
                 );
               })}
             </ul>
+          )}
+
+          {!isGuest && hasMoreEntries && (
+            <div className="pt-2 pb-1 space-y-1.5">
+              {loadOlderError && (
+                <p
+                  id="load-older-reflections-error"
+                  role="alert"
+                  className="text-[11px] text-red-600 text-center px-2"
+                >
+                  {loadOlderError}
+                </p>
+              )}
+              <button
+                id="load-older-reflections-btn"
+                type="button"
+                onClick={handleLoadOlderEntries}
+                disabled={isLoadingOlder}
+                aria-busy={isLoadingOlder}
+                className={`w-full py-2 px-3 rounded-xl border border-zinc-200/80 bg-white/80 hover:bg-white text-zinc-700 hover:text-zinc-950 text-xs font-medium transition-all duration-150 shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer inline-flex items-center justify-center space-x-1.5 ${FOCUS_VISIBLE_RING_CLASSES}`}
+              >
+                {isLoadingOlder ? (
+                  <>
+                    <Loader2 aria-hidden="true" className="w-3.5 h-3.5 animate-spin text-zinc-500" />
+                    <span>Loading older reflections...</span>
+                  </>
+                ) : (
+                  <span>Load older reflections</span>
+                )}
+              </button>
+            </div>
           )}
         </div>
 
