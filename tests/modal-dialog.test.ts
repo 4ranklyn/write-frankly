@@ -86,7 +86,8 @@ describe('ModalDialog Primitive & Overlay Accessibility (WCAG 2.2 SC 2.1.1, 2.1.
     assert.match(source, /<ModalDialog\b[\s\S]*open=\{showIOSModal\}/);
     assert.match(source, /contentId="pwa-ios-instructions-modal"/);
     assert.match(source, /<ModalDialogTitle\b/);
-    assert.match(source, /aria-label="Close install instructions"/);
+    // IconButton enforces ariaLabel and renders aria-label on the native <button>
+    assert.match(source, /(?:aria-label|ariaLabel)="Close install instructions"/);
   });
 
   it('migrates Dashboard mobile overflow sheet onto ModalDialog bottom-sheet and cleans up redundant modal Escape branches', () => {

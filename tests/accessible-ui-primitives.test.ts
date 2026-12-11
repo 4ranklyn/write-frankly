@@ -103,4 +103,101 @@ describe('Shared Accessible UI Primitives & Migrations (WCAG 2.2 SC 2.1.1, 2.4.7
       'handleSelectPersonality must not call onClose() so ArrowUp/ArrowDown exploration keeps the modal open'
     );
   });
+
+  it('implements FormField using React useId(), explicit <label htmlFor>, and visuallyHidden sr-only option', () => {
+    const source = readRepoFile('components/ui/FormField.tsx');
+    assert.match(source, /useId/);
+    assert.match(source, /label:\s*string/);
+    assert.match(source, /<label[\s\S]*htmlFor=\{fieldId\}/);
+    assert.match(source, /visuallyHidden\s*\?\s*'sr-only'/);
+  });
+
+  it('implements IconButton enforcing required ariaLabel, aria-hidden icon wrapper, and FOCUS_VISIBLE_RING_CLASSES', () => {
+    const source = readRepoFile('components/ui/IconButton.tsx');
+    assert.match(source, /ariaLabel:\s*string/);
+    assert.match(source, /aria-label=\{ariaLabel\}/);
+    assert.match(source, /aria-hidden="true"/);
+    assert.match(source, /FOCUS_VISIBLE_RING_CLASSES/);
+  });
+
+  it('implements ToggleButton enforcing required pressed boolean and aria-pressed', () => {
+    const source = readRepoFile('components/ui/ToggleButton.tsx');
+    assert.match(source, /pressed:\s*boolean/);
+    assert.match(source, /type="button"/);
+    assert.match(source, /aria-pressed=\{pressed\}/);
+    assert.match(source, /FOCUS_VISIBLE_RING_CLASSES/);
+  });
+
+  it('implements StatusRegion with required message, role="status", aria-live="polite", and sr-only text without aria-label', () => {
+    const source = readRepoFile('components/ui/StatusRegion.tsx');
+    assert.match(source, /message:\s*string/);
+    assert.match(source, /role="status"/);
+    assert.match(source, /aria-live="polite"/);
+    assert.match(source, /<span className="sr-only">\{message\}<\/span>/);
+    assert.match(source, /Omit<[^,]+,\s*'aria-label'/);
+  });
+
+  it('migrates Dashboard unlabeled inputs/selects to FormField, mood filters to ToggleButton, autosave indicators to StatusRegion, and fixes mobile sheet labels', () => {
+    const source = readRepoFile('components/Dashboard.tsx');
+    assert.match(source, /from\s+['"]@\/components\/ui\/FormField['"]/);
+    assert.match(source, /from\s+['"]@\/components\/ui\/ToggleButton['"]/);
+    assert.match(source, /from\s+['"]@\/components\/ui\/StatusRegion['"]/);
+
+    // FormField migrations
+    assert.match(source, /<FormField[\s\S]*?id="sidebar-search-input"/);
+    assert.match(source, /<FormField[\s\S]*?id="entry-mood-select"/);
+    assert.match(source, /<FormField[\s\S]*?id="entry-title-input"/);
+    assert.match(source, /<FormField[\s\S]*?id="reflection-input-textarea"/);
+    assert.match(source, /<FormField[\s\S]*?label="Current Mood"/);
+    assert.doesNotMatch(source, /title="Select mood"/);
+
+    // Mood filter ToggleButton migration
+    assert.match(source, /<ToggleButton[\s\S]*?id=\{`filter-mood-\$\{m\.value\}`\}[\s\S]*?pressed=\{active\}/);
+
+    // Autosave StatusRegion migrations (no prohibited aria-label on roleless spans)
+    assert.match(source, /<StatusRegion[\s\S]*?id="mobile-autosave-indicator"/);
+    assert.match(source, /<StatusRegion[\s\S]*?id="desktop-autosave-indicator"/);
+    assert.doesNotMatch(source, /id="mobile-autosave-indicator"[\s\S]{0,120}aria-label=/);
+    assert.doesNotMatch(source, /id="desktop-autosave-indicator"[\s\S]{0,120}aria-label=/);
+
+    // No unassociated <label> elements left in Dashboard
+    assert.doesNotMatch(source, /<label(?![^>]*\bhtmlFor=)/);
+  });
+
+  it('migrates CheckInHub loading shimmer to StatusRegion and composer textarea to FormField', () => {
+    const source = readRepoFile('components/CheckInHub.tsx');
+    assert.match(source, /from\s+['"]@\/components\/ui\/FormField['"]/);
+    assert.match(source, /from\s+['"]@\/components\/ui\/StatusRegion['"]/);
+    assert.match(
+      source,
+      /<StatusRegion[\s\S]*?id="debrief-loading-shimmer"[\s\S]*?message="AI is generating reflection debrief"/
+    );
+    assert.doesNotMatch(source, /id="debrief-loading-shimmer"[\s\S]{0,120}aria-label=/);
+    assert.match(source, /<FormField[\s\S]*?id="checkin-hub-input-textarea"/);
+  });
+
+  it('migrates PersonalitySettings custom directive toggle and textarea to disclosure ARIA and FormField', () => {
+    const source = readRepoFile('components/PersonalitySettings.tsx');
+    assert.match(source, /from\s+['"]@\/components\/ui\/FormField['"]/);
+    assert.match(
+      source,
+      /id="toggle-custom-directive-btn"[\s\S]*?aria-expanded=\{showCustomPrompt\}[\s\S]*?aria-controls="custom-tone-directive-panel"/
+    );
+    assert.match(source, /id="custom-tone-directive-panel"/);
+    assert.match(source, /<FormField[\s\S]*?id="custom-tone-directive-input"/);
+    assert.doesNotMatch(source, /<label(?![^>]*\bhtmlFor=)/);
+  });
+
+  it('migrates PWAInstallButton iOS modal close button to IconButton', () => {
+    const source = readRepoFile('components/PWAInstallButton.tsx');
+    assert.match(source, /from\s+['"]@\/components\/ui\/IconButton['"]/);
+    assert.match(source, /<IconButton[\s\S]*?ariaLabel="Close install instructions"/);
+  });
+
+  it('migrates NotificationToggle to ToggleButton with stable accessible name', () => {
+    const source = readRepoFile('components/NotificationSettings.tsx');
+    assert.match(source, /from\s+['"]@\/components\/ui\/ToggleButton['"]/);
+    assert.match(source, /<ToggleButton[\s\S]*?pressed=\{enabled\}/);
+    assert.match(source, /aria-label="Sync to Channel"/);
+  });
 });
