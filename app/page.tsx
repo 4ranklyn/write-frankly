@@ -40,8 +40,8 @@ function AppContent() {
     }
   }, [user, unlockedUid]);
 
-  // Loading state during auth check
-  if (loading) {
+  // Loading state only during initial auth hydration (never unmount Dashboard during interactive sign-in)
+  if (loading && !user) {
     return (
       <div className="min-h-screen bg-[#fafafa] flex flex-col items-center justify-center space-y-3">
         <div className="w-10 h-10 rounded-2xl bg-zinc-900 flex items-center justify-center text-white shadow-2xs animate-pulse">

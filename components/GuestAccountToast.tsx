@@ -8,6 +8,7 @@ interface GuestAccountToastProps {
   onClose: () => void;
   message?: string;
   duration?: number;
+  isSigningIn?: boolean;
 }
 
 export function GuestAccountToast({
@@ -15,6 +16,7 @@ export function GuestAccountToast({
   onClose,
   message = 'Entry saved locally. Create an encrypted account to sync across devices',
   duration = 7000,
+  isSigningIn = false,
 }: GuestAccountToastProps) {
   useEffect(() => {
     if (duration > 0) {
@@ -45,13 +47,15 @@ export function GuestAccountToast({
         <button
           type="button"
           id="toast-create-account-btn"
+          disabled={isSigningIn}
+          aria-busy={isSigningIn}
           onClick={() => {
             onClose();
             onSignUp();
           }}
-          className="px-2.5 py-1.5 rounded-lg bg-white text-zinc-900 font-medium hover:bg-zinc-200 active:bg-zinc-300 transition-colors whitespace-nowrap text-xs cursor-pointer shadow-2xs"
+          className="px-2.5 py-1.5 rounded-lg bg-white text-zinc-900 font-medium hover:bg-zinc-200 active:bg-zinc-300 transition-colors whitespace-nowrap text-xs cursor-pointer shadow-2xs disabled:opacity-60 disabled:cursor-not-allowed"
         >
-          Create Account
+          {isSigningIn ? 'Signing in...' : 'Create Account'}
         </button>
         <button
           type="button"

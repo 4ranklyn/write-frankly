@@ -440,6 +440,8 @@ export async function decryptEntryDocument(
   };
 }
 
+export const GUEST_ID_STORAGE_KEY = 'reflect_guest_id';
+
 function getLocalEntries(userId: string): Record<string, unknown>[] {
   if (typeof window === 'undefined') return [];
   try {
@@ -459,6 +461,92 @@ function saveLocalEntries(userId: string, entries: Record<string, unknown>[]): v
   } catch {
     // ignore
   }
+}
+
+/**
+ * Returns true if a guest draft contains meaningful user content (non-empty title,
+ * initial thought, or at least one non-empty message). Empty placeholder drafts are skipped.
+ */
+export function isGuestDraftNonEmpty(entry: JournalEntry | null | undefined): boolean {
+  if (!entry) return false;
+  const trimmedTitle = typeof entry.title === 'string' ? entry.title.trim() : '';
+  const hasTitle = Boolean(trimmedTitle && trimmedTitle !== 'Untitled Reflection');
+  const hasInitialThought = Boolean(
+    typeof entry.initialThought === 'string' && entry.initialThought.trim().length > 0
+  );
+  const hasMessages =
+    Array.isArray(entry.messages) &&
+    entry.messages.some(
+      (msg) => msg && typeof msg.content === 'string' && msg.content.trim().length > 0
+    );
+  return hasTitle || hasInitialThought || hasMessages;
+}
+
+/**
+ * Loads the most recently updated guest draft from localStorage for a given guestId.
+ */
+export function loadGuestDraft(guestId: string | null | undefined): JournalEntry | null {
+  if (!guestId || !guestId.startsWith('guest_')) return null;
+  const rawList = getLocalEntries(guestId) as unknown as JournalEntry[];
+  if (!rawList.length) return null;
+  const validEntries = rawList.filter(
+    (item): item is JournalEntry =>
+      Boolean(item && typeof item === 'object' && typeof item.id === 'string' && item.id.length > 0)
+  );
+  if (!validEntries.length) return null;
+  validEntries.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+  return validEntries[0];
+}
+
+/**
+ * Clears persisted guest draft entries from localStorage for a given guestId.
+ * Must only be called after Firestore confirms a migrated write succeeded (or on explicit delete).
+ */
+export function clearGuestDraftStorage(guestId: string | null | undefined): void {
+  if (typeof window === 'undefined' || !guestId || !guestId.startsWith('guest_')) return;
+  try {
+    localStorage.removeItem(`reflect_entries_${guestId}`);
+  } catch {
+    // ignore
+  }
+}
+
+/**
+ * Deterministically migrates a non-empty pending guest draft from localStorage to the
+ * authenticated user's encrypted Firestore collection. Skips empty placeholder drafts and
+ * clears guest localStorage only after Firestore confirms the write succeeded.
+ */
+export async function migrateGuestDraftToUser(
+  userId: string,
+  options?: { guestId?: string | null; fallbackEntry?: JournalEntry | null }
+): Promise<{ migrated: boolean; entry?: JournalEntry }> {
+  if (!userId || userId.startsWith('guest_')) {
+    return { migrated: false };
+  }
+
+  const resolvedGuestId =
+    options?.guestId ??
+    (typeof window !== 'undefined' ? localStorage.getItem(GUEST_ID_STORAGE_KEY) : null);
+
+  const storedDraft = loadGuestDraft(resolvedGuestId);
+  const candidate = storedDraft ?? options?.fallbackEntry ?? null;
+
+  if (!isGuestDraftNonEmpty(candidate) || !candidate) {
+    return { migrated: false };
+  }
+
+  const entryToMigrate: JournalEntry = {
+    ...candidate,
+    userId,
+  };
+
+  await saveJournalEntry(userId, entryToMigrate, { requireRemote: true });
+
+  if (resolvedGuestId) {
+    clearGuestDraftStorage(resolvedGuestId);
+  }
+
+  return { migrated: true, entry: entryToMigrate };
 }
 
 export const DEFAULT_ENTRIES_PAGE_SIZE = 30;
@@ -706,7 +794,8 @@ export async function fetchOlderUserEntries(
  */
 export async function saveJournalEntry(
   userId: string,
-  entry: JournalEntry
+  entry: JournalEntry,
+  options?: { requireRemote?: boolean }
 ): Promise<void> {
   if (!userId || !entry.id) {
     throw new Error('User ID and Entry ID are required to save');
@@ -785,6 +874,9 @@ export async function saveJournalEntry(
     const entryRef = doc(db, 'users', userId, 'entries', entry.id);
     await setDoc(entryRef, cleanPayload, { merge: true });
   } catch (err) {
+    if (options?.requireRemote) {
+      throw err;
+    }
     console.warn('Firestore setDoc notice (saved locally):', err);
   }
 }
