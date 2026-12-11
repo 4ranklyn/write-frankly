@@ -20,6 +20,9 @@ import {
   deleteJournalEntry,
   fetchOlderUserEntries,
   mergeJournalEntries,
+  loadGuestDraft,
+  migrateGuestDraftToUser,
+  GUEST_ID_STORAGE_KEY,
   DEFAULT_ENTRIES_PAGE_SIZE,
   JournalEntriesCursor,
 } from '@/lib/journal-service';
@@ -45,6 +48,7 @@ import { GuestModeBanner } from '@/components/GuestModeBanner';
 import { GuestAccountToast } from '@/components/GuestAccountToast';
 import { SaveSuccessToast } from '@/components/SaveSuccessToast';
 import { SyncErrorBanner } from '@/components/SyncErrorBanner';
+import { AuthErrorBanner } from '@/components/AuthErrorBanner';
 import {
   ModalDialog,
   ModalDialogTitle,
@@ -78,9 +82,9 @@ export function Dashboard({
   onCloseSidebar: () => void;
   onToggleSidebar?: () => void;
 }) {
-  const { user, signInWithGoogle, signOutUser } = useAuth();
+  const { user, isSigningIn, error: authError, clearError, signInWithGoogle, signOutUser } = useAuth();
   const [guestEntry, setGuestEntry] = useState<JournalEntry | null>(null);
-  const isGuest = user?.isAnonymous ?? false;
+  const isGuest = Boolean(user?.isAnonymous || user?.uid.startsWith('guest_'));
 
   const [entries, setEntries] = useState<JournalEntry[]>([]);
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
@@ -140,6 +144,7 @@ export function Dashboard({
   const entriesRef = useRef<JournalEntry[]>(entries);
   const guestEntryRef = useRef<JournalEntry | null>(guestEntry);
   const checkInTargetEntryRef = useRef<JournalEntry | null>(checkInTargetEntry);
+  const migratingGuestKeyRef = useRef<string | null>(null);
 
   useEffect(() => {
     entriesRef.current = entries;
@@ -194,10 +199,16 @@ export function Dashboard({
   useEffect(() => {
     if (!user) return;
     if (isGuest) {
-      if (!guestEntry) {
+      const savedDraft = loadGuestDraft(user.uid);
+      if (savedDraft) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
+        setGuestEntry(savedDraft);
+        setEntries([savedDraft]);
+        setSelectedEntryId(savedDraft.id);
+        setCurrentLocation(savedDraft.location);
+      } else {
         const timestamp = getCurrentTimestamp();
         const newId = generateUniqueId('entry');
-        const formattedDate = new Date(timestamp).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
         const newEntry: JournalEntry = {
           id: newId,
           userId: user.uid,
@@ -209,29 +220,45 @@ export function Dashboard({
           createdAt: timestamp,
           updatedAt: timestamp,
         };
-        // eslint-disable-next-line react-hooks/set-state-in-effect
         setGuestEntry(newEntry);
         setEntries([newEntry]);
         setSelectedEntryId(newId);
-      } else {
-        setEntries([guestEntry]);
+        setCurrentLocation(undefined);
       }
       return;
     }
-    
-    if (guestEntry) {
-      const migrate = async () => {
+
+    const guestId =
+      typeof window !== 'undefined' ? localStorage.getItem(GUEST_ID_STORAGE_KEY) : null;
+    const migrationKey = `${guestId ?? 'memory'}:${user.uid}`;
+    if (migratingGuestKeyRef.current !== migrationKey) {
+      migratingGuestKeyRef.current = migrationKey;
+      void (async () => {
         try {
-          const entryToMigrate = { ...guestEntry, userId: user.uid };
-          await saveJournalEntry(user.uid, entryToMigrate);
-          setGuestEntry(null);
+          const result = await migrateGuestDraftToUser(user.uid, {
+            guestId,
+            fallbackEntry: guestEntryRef.current,
+          });
+          if (result.migrated) {
+            setGuestEntry(null);
+            setSaveToastMessage('✓ Guest reflection migrated securely');
+          } else if (guestEntryRef.current) {
+            setGuestEntry(null);
+          }
         } catch (e) {
           console.error('Failed to migrate guest entry:', e);
+          setErrorMessage(
+            'Could not migrate your guest reflection to Firestore yet. Your draft is still saved locally in this browser.'
+          );
+          setSaveStatus('error');
+        } finally {
+          if (migratingGuestKeyRef.current === migrationKey) {
+            migratingGuestKeyRef.current = null;
+          }
         }
-      };
-      migrate();
+      })();
     }
-    
+
     activeUserIdRef.current = user.uid;
     realtimeEntriesRef.current = [];
     olderEntriesRef.current = [];
@@ -277,7 +304,7 @@ export function Dashboard({
       olderEntriesRef.current = [];
       hasLoadedOlderPagesRef.current = false;
     };
-  }, [user, isGuest, guestEntry]);
+  }, [user, isGuest]);
 
   const handleLoadOlderEntries = async () => {
     if (!user || isGuest || isLoadingOlder || !hasMoreEntries || !olderCursor) return;
@@ -361,7 +388,27 @@ export function Dashboard({
         alert("Guest session limit reached (1/1 entry). Create an account to unlock unlimited, encrypted journaling.");
         return;
       }
-      // If empty, let them just use the current guest entry
+      if (!guestEntry) {
+        const timestamp = getCurrentTimestamp();
+        const newId = generateUniqueId('entry');
+        const newEntry: JournalEntry = {
+          id: newId,
+          userId: user.uid,
+          title: '',
+          initialThought: '',
+          mood: 'thoughtful',
+          tags: [],
+          messages: [],
+          createdAt: timestamp,
+          updatedAt: timestamp,
+        };
+        setGuestEntry(newEntry);
+        setEntries([newEntry]);
+        setSelectedEntryId(newId);
+      } else {
+        setSelectedEntryId(guestEntry.id);
+      }
+      if (typeof window !== 'undefined' && window.innerWidth < 768) onCloseSidebar();
       return;
     }
 
@@ -401,6 +448,7 @@ export function Dashboard({
     
     if (isGuest) {
       setGuestEntry(updated);
+      void saveJournalEntry(user.uid, updated);
     } else {
       pendingSyncEntryRef.current = updated;
       scheduleSync();
@@ -439,7 +487,7 @@ export function Dashboard({
 
     setSaveStatus('saving');
     try {
-      if (!isGuest && user) {
+      if (user) {
         await saveJournalEntry(user.uid, finalizedEntry);
       }
       pendingSyncEntryRef.current = null;
@@ -506,6 +554,9 @@ export function Dashboard({
       if (isGuest) {
         setGuestEntry(cleanEntry);
         setEntries((prev) => prev.map((e) => (e.id === cleanEntry.id ? cleanEntry : e)));
+        if (user) {
+          await saveJournalEntry(user.uid, cleanEntry);
+        }
       } else if (user) {
         await saveJournalEntry(user.uid, cleanEntry);
         pendingSyncEntryRef.current = null;
@@ -555,6 +606,7 @@ export function Dashboard({
       if (isGuest) {
         setGuestEntry(updatedEntry);
         setEntries([updatedEntry]);
+        await saveJournalEntry(user.uid, updatedEntry);
       } else {
         await saveJournalEntry(user.uid, updatedEntry);
       }
@@ -615,6 +667,7 @@ export function Dashboard({
           };
           if (isGuest) {
             setGuestEntry(intermediateEntry);
+            setEntries([intermediateEntry]);
           }
         }
       } else {
@@ -639,6 +692,7 @@ export function Dashboard({
       if (isGuest) {
         setGuestEntry(finalEntry);
         setEntries([finalEntry]);
+        await saveJournalEntry(user.uid, finalEntry);
       } else {
         await saveJournalEntry(user.uid, finalEntry);
       }
@@ -657,6 +711,7 @@ export function Dashboard({
     if (!user) return;
     
     if (isGuest) {
+      await deleteJournalEntry(user.uid, entryId);
       setGuestEntry(null);
       setEntries([]);
       setSelectedEntryId(null);
@@ -1010,10 +1065,14 @@ export function Dashboard({
                 <span className="text-xs font-medium text-zinc-600">Guest Mode</span>
               </div>
               <button
+                id="sidebar-guest-signin-btn"
+                type="button"
                 onClick={signInWithGoogle}
-                className="text-[11px] font-medium text-zinc-900 hover:underline px-2 py-0.5 rounded-md bg-white border border-zinc-200 shadow-2xs"
+                disabled={isSigningIn}
+                aria-busy={isSigningIn}
+                className={`text-[11px] font-medium text-zinc-900 hover:underline px-2.5 py-1 rounded-md bg-white border border-zinc-200 shadow-2xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed disabled:no-underline ${FOCUS_VISIBLE_RING_CLASSES}`}
               >
-                Sign In
+                {isSigningIn ? 'Signing in...' : 'Sign In'}
               </button>
             </div>
           )}
@@ -1287,6 +1346,7 @@ export function Dashboard({
                 isOpen={isGuestSheetOpen}
                 onClose={() => setIsGuestSheetOpen(false)}
                 onSignUp={signInWithGoogle}
+                isSigningIn={isSigningIn}
               />
             )}
 
@@ -1294,6 +1354,15 @@ export function Dashboard({
             <div className="flex-1 flex overflow-hidden min-h-0">
               {/* Center Canvas */}
               <div className="flex-1 flex flex-col min-w-0 overflow-hidden bg-white">
+                {authError && (
+                  <AuthErrorBanner
+                    error={authError}
+                    onRetry={signInWithGoogle}
+                    onDismiss={clearError}
+                    isSigningIn={isSigningIn}
+                    isGuest={isGuest}
+                  />
+                )}
                 <div className="flex-1 overflow-y-auto px-4 sm:px-6 pt-4 pb-4 sm:pb-6 space-y-4 sm:space-y-6 bg-[#fafafa] overscroll-y-contain">
                   {/* Canvas Single Editable Title */}
                   <FormField
@@ -1814,6 +1883,16 @@ export function Dashboard({
               </button>
             </div>
 
+            {authError && (
+              <AuthErrorBanner
+                error={authError}
+                onRetry={signInWithGoogle}
+                onDismiss={clearError}
+                isSigningIn={isSigningIn}
+                isGuest={isGuest}
+              />
+            )}
+
             <div className="flex-1 flex items-center justify-center p-6 text-center">
               <div className="max-w-sm">
                 <div className="w-10 h-10 rounded-2xl bg-zinc-100 text-zinc-800 flex items-center justify-center mx-auto mb-3.5 border border-zinc-200/70">
@@ -2078,6 +2157,7 @@ export function Dashboard({
                   if (isGuest) {
                     setGuestEntry(updated);
                     setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
+                    if (user) await saveJournalEntry(user.uid, updated);
                   } else {
                     setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
                     if (user) await saveJournalEntry(user.uid, updated);
@@ -2103,6 +2183,7 @@ export function Dashboard({
         <GuestAccountToast
           onSignUp={signInWithGoogle}
           onClose={() => setShowGuestAccountPrompt(false)}
+          isSigningIn={isSigningIn}
         />
       )}
 

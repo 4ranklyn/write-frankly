@@ -20,6 +20,7 @@ export interface AppUser {
 interface AuthContextType {
   user: AppUser | null;
   loading: boolean;
+  isSigningIn: boolean;
   signInWithGoogle: () => Promise<void>;
   signInAsGuest: () => void;
   signOutUser: () => Promise<void>;
@@ -29,15 +30,26 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+function readSavedGuestUser(): AppUser | null {
+  if (typeof window === 'undefined') return null;
+  const savedGuest = localStorage.getItem('reflect_guest_user');
+  if (!savedGuest) return null;
+  try {
+    return JSON.parse(savedGuest) as AppUser;
+  } catch {
+    return null;
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
+  const [isSigningIn, setIsSigningIn] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
   const previousUidRef = useRef<string | null>(null);
+  const isSigningInRef = useRef<boolean>(false);
 
   useEffect(() => {
-    const savedGuest = typeof window !== 'undefined' ? localStorage.getItem('reflect_guest_user') : null;
-
     const unsubscribe = onAuthStateChanged(
       auth,
       (currentUser) => {
@@ -55,14 +67,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             photoURL: currentUser.photoURL,
             isAnonymous: false,
           });
-        } else if (savedGuest) {
-          try {
-            setUser(JSON.parse(savedGuest));
-          } catch {
-            setUser(null);
-          }
         } else {
-          setUser(null);
+          setUser(readSavedGuestUser());
         }
         setLoading(false);
       },
@@ -70,13 +76,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         console.error('Firebase auth state error:', err);
         clearEncryptionKey();
         previousUidRef.current = null;
-        if (savedGuest) {
-          try {
-            setUser(JSON.parse(savedGuest));
-          } catch {
-            setUser(null);
-          }
-        }
+        setUser(readSavedGuestUser());
         setLoading(false);
       }
     );
@@ -85,8 +85,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const signInWithGoogle = async () => {
+    if (isSigningInRef.current) return;
+    isSigningInRef.current = true;
     setError(null);
-    setLoading(true);
+    setIsSigningIn(true);
     try {
       const cred = await signInWithPopup(auth, googleProvider);
       if (typeof window !== 'undefined') {
@@ -105,12 +107,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           isAnonymous: false,
         });
       }
-      setLoading(false);
     } catch (err: unknown) {
       const errObj = err as { code?: string; message?: string };
       console.error('Google Sign-In error:', err);
       if (errObj.code === 'auth/popup-closed-by-user') {
-        setLoading(false);
         return;
       }
       if (
@@ -126,7 +126,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             'Failed to connect with Google. You can continue as a Guest to use all reflection features.'
         );
       }
-      setLoading(false);
+    } finally {
+      isSigningInRef.current = false;
+      setIsSigningIn(false);
     }
   };
 
@@ -177,6 +179,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         user,
         loading,
+        isSigningIn,
         signInWithGoogle,
         signInAsGuest,
         signOutUser,

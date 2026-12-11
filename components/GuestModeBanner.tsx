@@ -25,9 +25,15 @@ interface GuestModeBannerProps {
   onSignUp: () => void;
   isOpen?: boolean;
   onClose?: () => void;
+  isSigningIn?: boolean;
 }
 
-export function GuestModeBanner({ onSignUp, isOpen = false, onClose }: GuestModeBannerProps) {
+export function GuestModeBanner({
+  onSignUp,
+  isOpen = false,
+  onClose,
+  isSigningIn = false,
+}: GuestModeBannerProps) {
   const handleDismiss = () => {
     dismissGuestBanner();
     if (onClose) onClose();
@@ -79,14 +85,16 @@ export function GuestModeBanner({ onSignUp, isOpen = false, onClose }: GuestMode
       <div className="mt-4 space-y-2">
         <button
           type="button"
+          disabled={isSigningIn}
+          aria-busy={isSigningIn}
           onClick={() => {
             handleDismiss();
             onSignUp();
           }}
-          className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-black dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-medium transition-all shadow-xs flex items-center justify-center space-x-2 cursor-pointer"
+          className="w-full py-2.5 px-4 rounded-xl bg-zinc-900 hover:bg-black dark:bg-zinc-100 dark:hover:bg-white text-white dark:text-zinc-900 text-xs font-medium transition-all shadow-xs flex items-center justify-center space-x-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed"
         >
           <Sparkles className="w-3.5 h-3.5" />
-          <span>Create an account to sync</span>
+          <span>{isSigningIn ? 'Signing in...' : 'Create an account to sync'}</span>
         </button>
         <button
           type="button"

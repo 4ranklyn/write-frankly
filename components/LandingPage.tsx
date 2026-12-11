@@ -7,7 +7,8 @@ import { Sparkles, ShieldCheck, Database, MessageSquareText, Lock, HelpCircle } 
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 
 export function LandingPage() {
-  const { signInWithGoogle, signInAsGuest, loading, error } = useAuth();
+  const { signInWithGoogle, signInAsGuest, loading, isSigningIn, error } = useAuth();
+  const isAuthBusy = loading || isSigningIn;
 
   return (
     <div className="min-h-screen bg-[#fafafa] text-zinc-900 flex flex-col justify-between selection:bg-zinc-200 selection:text-zinc-900">
@@ -34,10 +35,10 @@ export function LandingPage() {
           <button
             id="landing-header-login-btn"
             onClick={signInWithGoogle}
-            disabled={loading}
+            disabled={isAuthBusy}
             className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-full bg-white border border-zinc-200/80 hover:bg-zinc-50 active:bg-zinc-100 text-zinc-800 text-xs font-medium shadow-2xs transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
-            <span>Sign In</span>
+            <span>{isAuthBusy ? 'Signing in...' : 'Sign In'}</span>
           </button>
         </div>
       </header>
@@ -82,7 +83,7 @@ export function LandingPage() {
           <button
             id="google-signin-btn"
             onClick={signInWithGoogle}
-            disabled={loading}
+            disabled={isAuthBusy}
             className="w-full sm:w-auto px-6 py-3 rounded-full bg-zinc-900 hover:bg-zinc-800 active:bg-black text-zinc-50 font-medium text-sm shadow-2xs flex items-center justify-center space-x-2.5 transition-all duration-200 cursor-pointer disabled:opacity-50"
           >
             {/* Google Icon */}
@@ -104,7 +105,7 @@ export function LandingPage() {
                 d="M12 23c3.2 0 6-1.1 8-3l-3.7-2.9c-1.1.7-2.5 1.2-4.3 1.2-3 0-5.5-2.4-6.4-5.2L1.9 16C3.7 19.7 7.5 23 12 23z"
               />
             </svg>
-            <span>{loading ? 'Connecting to Google...' : 'Continue with Google'}</span>
+            <span>{isAuthBusy ? 'Connecting to Google...' : 'Continue with Google'}</span>
           </button>
 
           <button
@@ -205,7 +206,7 @@ export function LandingPage() {
                     Can I try Frankly without an account?
                   </h3>
                   <p className="text-xs text-zinc-600 leading-relaxed">
-                    Yes. Write-Frankly features a 1-entry <strong>Ephemeral In-Memory Processing</strong> guest mode requiring zero authentication, credentials, or Google account association. You can think out loud, receive an <strong>Empathetic AI Debrief</strong>, and directly export your session payload before closing the tab.
+                    Yes. Write-Frankly features a 1-entry <strong>Browser-Local Storage</strong> guest mode requiring no authentication, credentials, or Google account. Your draft is saved locally in this browser across page reloads, and you can receive an <strong>Empathetic AI Debrief</strong>, export your reflection, or sign in with Google anytime to migrate and sync it to your encrypted account.
                   </p>
                 </div>
               </div>
