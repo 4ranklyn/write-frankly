@@ -16,6 +16,7 @@ import {
   ModalDialogTitle,
   ModalDialogDescription,
 } from '@/components/ui/ModalDialog';
+import { RadioCardGroup } from '@/components/ui/RadioCardGroup';
 
 export interface PersonalityMeta {
   id: AIPersonality;
@@ -94,7 +95,8 @@ export function PersonalitySettings({
     setCustomTone(currentPreferences.customToneDirective || '');
   }, [currentPreferences]);
 
-  // Immediate Direct Application on option click
+  // Immediate Direct Application on option selection without dismissing the modal
+  // so keyboard users can explore personas via ArrowUp/ArrowDown and close via Done or Escape.
   const handleSelectPersonality = async (personalityId: AIPersonality) => {
     setSelectedPersonality(personalityId);
     const updated: UserPreferences = {
@@ -104,7 +106,6 @@ export function PersonalitySettings({
     };
     try {
       await onSave(updated);
-      onClose();
     } catch (err) {
       console.error('Failed to save personality preferences:', err);
     }
@@ -233,86 +234,79 @@ export function PersonalitySettings({
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
           {/* Persona Selection Cards */}
-          <div className="space-y-2.5">
-            <label className="text-xs font-semibold text-zinc-700 dark:text-zinc-300 tracking-wide uppercase">
-              Core Persona
-            </label>
-            <div className="grid grid-cols-1 gap-2.5" role="radiogroup" aria-label="Tone personas">
-              {PERSONALITY_OPTIONS.map((option) => {
-                const normSelected = normalizePersonality(selectedPersonality);
-                const normOption = normalizePersonality(option.id);
-                const isSelected = normSelected === normOption;
+          <RadioCardGroup<AIPersonality>
+            name="personality-tone-persona"
+            legend="Core Persona"
+            legendClassName="text-xs font-semibold text-zinc-700 dark:text-zinc-300 tracking-wide uppercase"
+            value={normalizePersonality(selectedPersonality)}
+            onChange={handleSelectPersonality}
+            options={PERSONALITY_OPTIONS.map((option) => ({
+              value: option.id,
+              cardId: `personality-card-${option.id}`,
+              testId: `personality-card-${option.alias || option.id}`,
+            }))}
+            getCardClassName={(_, { isSelected }) =>
+              `relative p-4 rounded-xl border transition-all duration-200 ease-out text-left min-h-[44px] ${
+                isSelected
+                  ? 'ring-2 ring-primary bg-primary/5 dark:bg-primary/10 border-primary shadow-xs'
+                  : 'bg-white hover:bg-zinc-50/60 border-zinc-200/80 dark:bg-zinc-900 dark:border-zinc-800 dark:hover:bg-zinc-850 hover:border-zinc-300'
+              }`
+            }
+            renderCard={(radioOption, { isSelected }) => {
+              const option = PERSONALITY_OPTIONS.find((item) => item.id === radioOption.value);
+              if (!option) return null;
 
-                return (
-                  <div
-                    key={option.id}
-                    id={`personality-card-${option.id}`}
-                    data-testid={`personality-card-${option.alias || option.id}`}
-                    role="radio"
-                    aria-checked={isSelected}
-                    tabIndex={0}
-                    onClick={() => handleSelectPersonality(option.id)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        handleSelectPersonality(option.id);
-                      }
-                    }}
-                    className={`relative p-4 rounded-xl border transition-all duration-200 ease-out cursor-pointer text-left min-h-[44px] select-none ${
-                      isSelected
-                        ? 'ring-2 ring-primary bg-primary/5 dark:bg-primary/10 border-primary shadow-xs'
-                        : 'bg-white hover:bg-zinc-50/60 border-zinc-200/80 dark:bg-zinc-900 dark:border-zinc-800 dark:hover:bg-zinc-850 hover:border-zinc-300'
-                    }`}
-                  >
-                    <div className="flex items-start justify-between">
-                      <div className="flex items-center space-x-3">
-                        <div
-                          className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                            isSelected
-                              ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
-                              : 'bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700'
-                          }`}
-                        >
-                          {renderIcon(option.id)}
-                        </div>
-                        <div>
-                          <div className="flex items-center space-x-2">
-                            <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
-                              {option.label}
-                            </span>
-                            <span
-                              className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
-                                isSelected
-                                  ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200'
-                                  : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
-                              }`}
-                            >
-                              {option.badge}
-                            </span>
-                          </div>
-                          <p className="text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
-                            {option.tagline}
-                          </p>
-                        </div>
-                      </div>
+              return (
+                <>
+                  <span className="flex items-start justify-between">
+                    <span className="flex items-center space-x-3">
+                      <span
+                        aria-hidden="true"
+                        className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                          isSelected
+                            ? 'bg-zinc-900 text-white dark:bg-white dark:text-zinc-900'
+                            : 'bg-zinc-100 dark:bg-zinc-800 border border-zinc-200/70 dark:border-zinc-700'
+                        }`}
+                      >
+                        {renderIcon(option.id)}
+                      </span>
+                      <span className="block">
+                        <span className="flex items-center space-x-2">
+                          <span className="text-xs font-bold text-zinc-900 dark:text-zinc-100">
+                            {option.label}
+                          </span>
+                          <span
+                            className={`text-[10px] px-1.5 py-0.5 rounded-md font-medium ${
+                              isSelected
+                                ? 'bg-zinc-200 text-zinc-800 dark:bg-zinc-700 dark:text-zinc-200'
+                                : 'bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400'
+                            }`}
+                          >
+                            {option.badge}
+                          </span>
+                        </span>
+                        <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
+                          {option.tagline}
+                        </span>
+                      </span>
+                    </span>
 
-                      <div className="flex items-center justify-center shrink-0 mt-0.5">
-                        {isSelected ? (
-                          <CheckCircle2 className="w-5 h-5 text-zinc-900 dark:text-zinc-100" />
-                        ) : (
-                          <div className="w-5 h-5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-transparent" />
-                        )}
-                      </div>
-                    </div>
+                    <span aria-hidden="true" className="flex items-center justify-center shrink-0 mt-0.5">
+                      {isSelected ? (
+                        <CheckCircle2 className="w-5 h-5 text-zinc-900 dark:text-zinc-100" />
+                      ) : (
+                        <span className="block w-5 h-5 rounded-full border border-zinc-300 dark:border-zinc-700 bg-transparent" />
+                      )}
+                    </span>
+                  </span>
 
-                    <p className="text-xs mt-2.5 leading-relaxed text-zinc-600 dark:text-zinc-300">
-                      {option.description}
-                    </p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                  <span className="block text-xs mt-2.5 leading-relaxed text-zinc-600 dark:text-zinc-300">
+                    {option.description}
+                  </span>
+                </>
+              );
+            }}
+          />
 
           {/* Custom Tone Directive Section */}
           <div className="pt-2 border-t border-zinc-100 dark:border-zinc-800">

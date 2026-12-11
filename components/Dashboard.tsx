@@ -42,6 +42,8 @@ import {
   ModalDialogTitle,
   ModalDialogDescription,
 } from '@/components/ui/ModalDialog';
+import { SelectableListItem } from '@/components/ui/SelectableListItem';
+import { IconActionButton } from '@/components/ui/IconActionButton';
 
 const MOODS: { value: EntryMood; label: string; icon: string }[] = [
   { value: 'thoughtful', label: 'Thoughtful', icon: '🤔' },
@@ -99,6 +101,8 @@ export function Dashboard({
     }
   };
   const [copiedMessageId, setCopiedMessageId] = useState<string | null>(null);
+  const [copyStatusAnnouncement, setCopyStatusAnnouncement] = useState<string>('');
+  const copiedTimerRef = useRef<NodeJS.Timeout | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
   const [showGuestAccountPrompt, setShowGuestAccountPrompt] = useState(false);
   const [saveToastMessage, setSaveToastMessage] = useState<string | null>(null);
@@ -629,9 +633,16 @@ export function Dashboard({
   };
 
   const handleCopyMessage = (id: string, text: string) => {
-    navigator.clipboard.writeText(text);
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {});
+    }
     setCopiedMessageId(id);
-    setTimeout(() => setCopiedMessageId(null), 2000);
+    setCopyStatusAnnouncement('Message copied to clipboard');
+    if (copiedTimerRef.current) clearTimeout(copiedTimerRef.current);
+    copiedTimerRef.current = setTimeout(() => {
+      setCopiedMessageId(null);
+      setCopyStatusAnnouncement('');
+    }, 2000);
   };
 
   const filteredEntries = useMemo(() => {
@@ -742,61 +753,64 @@ export function Dashboard({
               )}
             </div>
           ) : (
-            filteredEntries.map((entry) => {
-              const isSelected = entry.id === selectedEntryId;
-              const moodInfo = MOODS.find((m) => m.value === entry.mood) || MOODS[0];
-              return (
-                <div
-                  key={entry.id}
-                  id={`entry-item-${entry.id}`}
-                  onClick={() => handleSelectEntry(entry)}
-                  className={`group relative p-2.5 rounded-xl border transition-all duration-150 cursor-pointer text-left ${
-                    isSelected
-                      ? 'bg-white border-zinc-300 shadow-2xs ring-1 ring-zinc-950/5'
-                      : 'bg-white/40 hover:bg-white/80 border-zinc-200/50 hover:border-zinc-200/90 hover:shadow-2xs'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className={`text-xs truncate font-medium ${isSelected ? 'text-zinc-950 font-semibold' : 'text-zinc-800'}`}>
-                      {entry.title || 'Untitled Reflection'}
-                    </h3>
-                    <span id={`entry-timestamp-${entry.id}`} className="text-[10.5px] text-zinc-400 shrink-0 font-normal tabular-nums">
-                      {formatDateTime(entry.createdAt)}
-                    </span>
-                  </div>
-                  <p className="text-[11px] text-zinc-500 truncate mt-1 leading-normal">
-                    {entry.initialThought || entry.messages[0]?.content || 'Empty reflection...'}
-                  </p>
-                  <div className="flex items-center justify-between mt-2 flex-wrap gap-1.5">
-                    <div className="flex items-center space-x-1.5 flex-wrap gap-1">
-                      <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-700 flex items-center space-x-1">
-                        <span>{moodInfo.icon}</span>
-                        <span>{moodInfo.label}</span>
+            <ul className="space-y-1.5 list-none m-0 p-0" aria-label="Saved reflections">
+              {filteredEntries.map((entry) => {
+                const isSelected = entry.id === selectedEntryId;
+                const moodInfo = MOODS.find((m) => m.value === entry.mood) || MOODS[0];
+                return (
+                  <SelectableListItem
+                    key={entry.id}
+                    id={`entry-item-${entry.id}`}
+                    isSelected={isSelected}
+                    onClick={() => handleSelectEntry(entry)}
+                    className={`group relative block p-2.5 rounded-xl border transition-all duration-150 ${
+                      isSelected
+                        ? 'bg-white border-zinc-300 shadow-2xs ring-1 ring-zinc-950/5'
+                        : 'bg-white/40 hover:bg-white/80 border-zinc-200/50 hover:border-zinc-200/90 hover:shadow-2xs'
+                    }`}
+                  >
+                    <span className="flex items-start justify-between gap-2">
+                      <span className={`text-xs truncate font-medium ${isSelected ? 'text-zinc-950 font-semibold' : 'text-zinc-800'}`}>
+                        {entry.title || 'Untitled Reflection'}
                       </span>
-                      {entry.location && (
-                        <span
-                          id={`entry-location-pill-${entry.id}`}
-                          className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-600 flex items-center space-x-1 max-w-[125px] truncate"
-                          title={`Location: ${entry.location}`}
-                        >
-                          <MapPin className="w-2.5 h-2.5 shrink-0 text-zinc-400" />
-                          <span className="truncate">{formatDisplayLocation(entry.location)}</span>
-                        </span>
-                      )}
-                      {entry.messages.some(m => m.mode === 'debrief') && (
-                        <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-indigo-50 text-indigo-700 flex items-center space-x-1">
-                          <ClipboardCheck className="w-2.5 h-2.5 text-indigo-500" />
-                          <span>Checked in</span>
-                        </span>
-                      )}
-                    </div>
-                    <span className="text-[10px] text-zinc-400 font-medium tabular-nums shrink-0 ml-auto">
-                      {entry.messages.length} {entry.messages.length === 1 ? 'turn' : 'turns'}
+                      <span id={`entry-timestamp-${entry.id}`} className="text-[10.5px] text-zinc-400 shrink-0 font-normal tabular-nums">
+                        {formatDateTime(entry.createdAt)}
+                      </span>
                     </span>
-                  </div>
-                </div>
-              );
-            })
+                    <span className="block text-[11px] text-zinc-500 truncate mt-1 leading-normal">
+                      {entry.initialThought || entry.messages[0]?.content || 'Empty reflection...'}
+                    </span>
+                    <span className="flex items-center justify-between mt-2 flex-wrap gap-1.5">
+                      <span className="flex items-center space-x-1.5 flex-wrap gap-1">
+                        <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-700 flex items-center space-x-1">
+                          <span aria-hidden="true">{moodInfo.icon}</span>
+                          <span>{moodInfo.label}</span>
+                        </span>
+                        {entry.location && (
+                          <span
+                            id={`entry-location-pill-${entry.id}`}
+                            className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-zinc-100/90 text-zinc-600 flex items-center space-x-1 max-w-[125px] truncate"
+                            title={`Location: ${entry.location}`}
+                          >
+                            <MapPin aria-hidden="true" className="w-2.5 h-2.5 shrink-0 text-zinc-400" />
+                            <span className="truncate">{formatDisplayLocation(entry.location)}</span>
+                          </span>
+                        )}
+                        {entry.messages.some(m => m.mode === 'debrief') && (
+                          <span className="text-[10px] px-2 py-0.5 rounded-md font-medium bg-indigo-50 text-indigo-700 flex items-center space-x-1">
+                            <ClipboardCheck aria-hidden="true" className="w-2.5 h-2.5 text-indigo-500" />
+                            <span>Checked in</span>
+                          </span>
+                        )}
+                      </span>
+                      <span className="text-[10px] text-zinc-400 font-medium tabular-nums shrink-0 ml-auto">
+                        {entry.messages.length} {entry.messages.length === 1 ? 'turn' : 'turns'}
+                      </span>
+                    </span>
+                  </SelectableListItem>
+                );
+              })}
+            </ul>
           )}
         </div>
 
@@ -1217,19 +1231,35 @@ export function Dashboard({
                               </div>
                             )}
 
-                            <button
+                            <IconActionButton
                               id={`copy-msg-btn-${msg.id}`}
                               onClick={() => handleCopyMessage(msg.id, msg.content)}
-                              title="Copy text"
-                              className={`absolute top-2.5 right-2.5 p-1 rounded-md opacity-0 group-hover:opacity-100 transition-opacity cursor-pointer ${
-                                msg.role === 'user' ? 'text-zinc-400 hover:text-white bg-zinc-800' : 'text-zinc-400 hover:text-zinc-800 bg-zinc-100'
+                              aria-label={copiedMessageId === msg.id ? 'Copied message' : 'Copy message'}
+                              title={copiedMessageId === msg.id ? 'Copied message' : 'Copy message'}
+                              revealOnHoverOrFocus
+                              className={`absolute top-2.5 right-2.5 p-1 rounded-md ${
+                                copiedMessageId === msg.id ? 'opacity-100' : ''
+                              } ${
+                                msg.role === 'user'
+                                  ? 'text-zinc-400 hover:text-white bg-zinc-800 focus-visible:ring-white focus-visible:ring-offset-zinc-900'
+                                  : 'text-zinc-400 hover:text-zinc-800 bg-zinc-100 focus-visible:ring-zinc-900 focus-visible:ring-offset-white'
                               }`}
                             >
                               {copiedMessageId === msg.id ? <Check className="w-3 h-3 text-zinc-300" /> : <Copy className="w-3 h-3" />}
-                            </button>
+                            </IconActionButton>
                           </div>
                         </div>
                       ))}
+
+                      <div
+                        id="copy-status-live-region"
+                        role="status"
+                        aria-live="polite"
+                        aria-atomic="true"
+                        className="sr-only"
+                      >
+                        {copyStatusAnnouncement}
+                      </div>
 
                       {isGenerating && (
                         <div className="flex items-start space-x-2 max-w-[85%]">
