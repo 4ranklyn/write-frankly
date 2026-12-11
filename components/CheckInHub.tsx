@@ -8,7 +8,7 @@ import { sanitizePayload } from '@/lib/sanitizer';
 import { extractDebriefMessages } from '@/lib/debrief-messages';
 import ReactMarkdown from 'react-markdown';
 import { PersonalitySettings } from '@/components/PersonalitySettings';
-import { getStoredUserPreferences, saveUserPreferences } from '@/lib/journal-service';
+import { CloudSyncError, getStoredUserPreferences, saveUserPreferences } from '@/lib/journal-service';
 import { ModalDialog, ModalDialogTitle } from '@/components/ui/ModalDialog';
 import { FormField } from '@/components/ui/FormField';
 import { StatusRegion } from '@/components/ui/StatusRegion';
@@ -17,12 +17,13 @@ interface CheckInHubProps {
   entry?: JournalEntry | null;
   recentEntries?: JournalEntry[];
   onClose: () => void;
-  onSaveMessages?: (messages: ChatMessage[]) => Promise<void>;
+  onSaveMessages?: (messages: ChatMessage[]) => Promise<boolean | void>;
   isGuest?: boolean;
   preferences?: UserPreferences;
-  onUpdatePreferences?: (preferences: UserPreferences) => Promise<void> | void;
+  onUpdatePreferences?: (preferences: UserPreferences) => Promise<boolean | void> | void;
   userId?: string;
   onSaveSuccess?: (message?: string) => void;
+  onSyncError?: (error: CloudSyncError) => void;
 }
 
 export function CheckInHub({
@@ -34,6 +35,7 @@ export function CheckInHub({
   onUpdatePreferences,
   userId,
   onSaveSuccess,
+  onSyncError,
 }: CheckInHubProps) {
   const isGlobal = !entry;
   const recentEntriesToUse = isGlobal ? (recentEntries || []).slice(0, 5) : [];
@@ -61,12 +63,22 @@ export function CheckInHub({
   const isUserScrolledUp = useRef(false);
   const abortControllerRef = useRef<AbortController | null>(null);
 
-  const persistDebriefMessages = async (candidateMessages: ChatMessage[]) => {
-    if (isGlobal || !entry || !onSaveMessages) return;
+  const persistDebriefMessages = async (candidateMessages: ChatMessage[]): Promise<boolean> => {
+    if (isGlobal || !entry || !onSaveMessages) return true;
     const debriefOnly = extractDebriefMessages(candidateMessages);
-    if (debriefOnly.length === 0) return;
+    if (debriefOnly.length === 0) return true;
     const sanitized = JSON.parse(JSON.stringify(sanitizePayload(debriefOnly))) as ChatMessage[];
-    await onSaveMessages(sanitized);
+    try {
+      const result = await onSaveMessages(sanitized);
+      return result !== false;
+    } catch (err: unknown) {
+      if (err instanceof CloudSyncError) {
+        onSyncError?.(err);
+        return false;
+      }
+      console.error('Failed to persist debrief messages:', err);
+      return false;
+    }
   };
 
   const handleScroll = () => {
@@ -403,10 +415,11 @@ export function CheckInHub({
       abortControllerRef.current.abort();
       abortControllerRef.current = null;
     }
+    let saved = true;
     if (!isGlobal && entry && onSaveMessages && messages.length > 0) {
-      await persistDebriefMessages(messages);
+      saved = await persistDebriefMessages(messages);
     }
-    if (!isGlobal && entry && onSaveSuccess) {
+    if (saved && !isGlobal && entry && onSaveSuccess) {
       onSaveSuccess('Debrief saved successfully');
     }
     onClose();
@@ -608,10 +621,18 @@ export function CheckInHub({
         currentPreferences={userPreferences}
         onSave={async (updated) => {
           setUserPreferences(updated);
-          if (onUpdatePreferences) {
-            await onUpdatePreferences(updated);
-          } else if (userId) {
-            await saveUserPreferences(userId, updated);
+          try {
+            if (onUpdatePreferences) {
+              await onUpdatePreferences(updated);
+            } else if (userId) {
+              await saveUserPreferences(userId, updated);
+            }
+          } catch (err: unknown) {
+            if (err instanceof CloudSyncError) {
+              onSyncError?.(err);
+              return;
+            }
+            console.error('Failed to save preferences from CheckInHub:', err);
           }
         }}
       />
