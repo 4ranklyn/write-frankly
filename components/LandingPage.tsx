@@ -127,10 +127,13 @@ export function LandingPage() {
               <ShieldCheck className="w-4 h-4" />
             </div>
             <h3 className="text-sm font-semibold text-zinc-900">
-              Zero-Exposure Privacy
+              Encrypted Cloud Storage
             </h3>
             <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
-              Strict Firestore security rules enforce data isolation. Your unedited, unfiltered thoughts stay strictly yours.
+              Entries are encrypted in your browser with your passphrase (PBKDF2-SHA256 + AES-256-GCM) before Cloud Firestore storage.{' '}
+              <Link href="/privacy" className="underline underline-offset-2 text-zinc-700 hover:text-zinc-950 transition-colors">
+                Privacy Policy
+              </Link>
             </p>
           </div>
 
@@ -179,10 +182,14 @@ export function LandingPage() {
                 </div>
                 <div>
                   <h3 className="text-sm font-semibold text-zinc-900 mb-2">
-                    How does Write-Frankly guarantee privacy?
+                    How does Write-Frankly protect my privacy?
                   </h3>
                   <p className="text-xs text-zinc-600 leading-relaxed">
-                    Write-Frankly guarantees privacy through <strong>Zero-Knowledge Encryption</strong> and <strong>Client-Side Key Derivation</strong>. All personal journal entries and reflection archives are encrypted directly in your browser using authenticated <strong>AES-GCM (256-bit)</strong> before persistence to Cloud Firestore. Plaintext content is never transmitted across the wire or viewable by server administrators.
+                    Journal entries, summaries, moods, tags, and locations are encrypted client-side in your browser using your chosen passphrase (<strong>PBKDF2-SHA256</strong> and <strong>AES-256-GCM</strong>) before being stored in Cloud Firestore, so our servers never receive your passphrase or raw encryption key. Optional AI debriefs and location tagging use server proxies for Google Gemini and Google Maps Geocoding. Read full details in our{' '}
+                    <Link href="/privacy" className="underline underline-offset-2 text-zinc-800 hover:text-zinc-950 transition-colors">
+                      Privacy Policy
+                    </Link>
+                    .
                   </p>
                 </div>
               </div>
@@ -214,7 +221,7 @@ export function LandingPage() {
                     What AI models power the Frankly companion?
                   </h3>
                   <p className="text-xs text-zinc-600 leading-relaxed">
-                    Frankly is powered by the Google Gemini API (including <strong>gemini-3.6-flash</strong>, <strong>gemini-3.1-flash-lite</strong>, and <strong>gemini-3.7-flash</strong> via an automated resilient fallback protocol). Prompts are processed strictly on server-side API proxies with <strong>Automated PII Scrubbing</strong>. Your reflections are never stored or retained for model training.
+                    Frankly is powered by the Google Gemini API (including <strong>gemini-3.6-flash</strong>, <strong>gemini-3.1-flash-lite</strong>, and <strong>gemini-3.7-flash</strong> via an automated resilient fallback protocol). When you request a debrief, your reflection text is sent through Write-Frankly&apos;s server proxy (<code>/api/gemini/reflect</code>) with <strong>Automated PII Scrubbing</strong> rather than processed on your device. Your reflections are not stored or retained for model training.
                   </p>
                 </div>
               </div>
@@ -226,7 +233,7 @@ export function LandingPage() {
       {/* Footer */}
       <footer className="border-t border-zinc-200/50 py-6 px-6 text-center text-xs text-zinc-500">
         <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <p id="footer-tagline">Write-Frankly &bull; Zero-Knowledge Private Journal with AI Debrief</p>
+          <p id="footer-tagline">Write-Frankly &bull; Encrypted Private Journal with AI Debrief</p>
           <div className="flex items-center space-x-4 text-xs text-zinc-500">
             <a href="#faq" className="hover:text-zinc-900 transition-colors">
               FAQ
