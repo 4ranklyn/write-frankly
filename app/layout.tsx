@@ -12,18 +12,19 @@ const baseUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://write-frankly.web.ap
 
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
-  title: 'Write-Frankly | Zero-Knowledge Private Journal with AI Debrief',
-  description: 'A privacy-first personal journal combining client-side zero-knowledge encryption with Frankly, an empathetic on-device AI debrief companion.',
+  title: 'Write-Frankly | Encrypted Private Journal with AI Debrief',
+  description: 'A privacy-first personal journal combining client-side passphrase encryption before Cloud Firestore storage with Frankly, a server-assisted Google Gemini AI debrief companion.',
   applicationName: 'Write-Frankly',
   authors: [{ name: 'Write-Frankly Team' }],
   keywords: [
-    'zero-knowledge journal',
+    'encrypted journal',
     'private journal',
     'AI debrief',
-    'AES-GCM encryption',
+    'AES-256-GCM encryption',
     'client-side encryption',
+    'passphrase encryption',
     'Frankly',
-    'empathetic AI companion',
+    'Google Gemini journal',
     'privacy first journal',
     'PWA journal',
     'secure reflection',
@@ -51,8 +52,8 @@ export const metadata: Metadata = {
     ],
   },
   openGraph: {
-    title: 'Write-Frankly | Zero-Knowledge Private Journal with AI Debrief',
-    description: 'A privacy-first personal journal combining client-side zero-knowledge encryption with Frankly, an empathetic on-device AI debrief companion.',
+    title: 'Write-Frankly | Encrypted Private Journal with AI Debrief',
+    description: 'A privacy-first personal journal combining client-side passphrase encryption before Cloud Firestore storage with Frankly, a server-assisted Google Gemini AI debrief companion.',
     url: '/',
     siteName: 'Write-Frankly',
     locale: 'en_US',
@@ -62,14 +63,14 @@ export const metadata: Metadata = {
         url: '/icon-512.png',
         width: 512,
         height: 512,
-        alt: 'Write-Frankly Zero-Knowledge Private Journal',
+        alt: 'Write-Frankly Encrypted Private Journal',
       },
     ],
   },
   twitter: {
     card: 'summary_large_image',
-    title: 'Write-Frankly | Zero-Knowledge Private Journal with AI Debrief',
-    description: 'A privacy-first personal journal combining client-side zero-knowledge encryption with Frankly, an empathetic on-device AI debrief companion.',
+    title: 'Write-Frankly | Encrypted Private Journal with AI Debrief',
+    description: 'A privacy-first personal journal combining client-side passphrase encryption before Cloud Firestore storage with Frankly, a server-assisted Google Gemini AI debrief companion.',
     images: ['/icon-512.png'],
   },
 };
@@ -87,14 +88,13 @@ const jsonLdSchema = {
         price: '0',
         priceCurrency: 'USD',
       },
-      description: 'End-to-end encrypted journal featuring an AI debrief companion.',
+      description: 'Private personal journal with client-side passphrase encryption before Cloud Firestore storage and server-assisted Google Gemini AI debriefs.',
       softwareVersion: '0.1.0',
       featureList: [
-        'Client-side zero-knowledge key derivation',
-        'AES-GCM encrypted persistence',
-        'Empathetic AI debrief companion (Frankly)',
-        'Multi-turn reflection hub with Gemini fallback ladder',
-        'Ephemeral in-memory guest mode',
+        'Client-side passphrase key derivation (PBKDF2-SHA256) and AES-256-GCM encrypted Cloud Firestore storage',
+        'Firebase Authentication (Google Sign-In) and browser-local Guest Mode',
+        'Server-proxied Google Gemini AI debrief companion (Frankly) with automated PII scrubbing',
+        'Optional location tagging via Google Maps Geocoding',
       ],
     },
     {
@@ -102,10 +102,10 @@ const jsonLdSchema = {
       mainEntity: [
         {
           '@type': 'Question',
-          name: 'How does Write-Frankly guarantee privacy?',
+          name: 'How does Write-Frankly protect my privacy?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Write-Frankly employs client-side zero-knowledge key derivation and authenticated AES-GCM encryption. Journal entries and personal reflections are encrypted directly on the client device before persistence to Firestore, ensuring plaintext is never stored or exposed to database administrators.',
+            text: 'Journal entries, summaries, moods, tags, and locations are encrypted client-side in your browser using your chosen passphrase (PBKDF2-SHA256 and AES-256-GCM) before being stored in Cloud Firestore, so Write-Frankly servers never receive your passphrase or raw encryption key. Optional AI debriefs and location tagging use server proxies for Google Gemini (/api/gemini/reflect) and Google Maps Geocoding (/api/location/geocode).',
           },
         },
         {
@@ -113,7 +113,7 @@ const jsonLdSchema = {
           name: 'Can I try Frankly without an account?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Yes. Write-Frankly provides a private, 1-entry ephemeral guest mode requiring zero authentication or credential storage. You can freely reflect, debrief with Frankly, and export your session before exiting.',
+            text: 'Yes. Write-Frankly provides a private, browser-local guest mode requiring no authentication or Google account association. You can freely reflect, debrief with Frankly, and export your session before exiting.',
           },
         },
         {
@@ -121,7 +121,7 @@ const jsonLdSchema = {
           name: 'What AI models power the Frankly companion?',
           acceptedAnswer: {
             '@type': 'Answer',
-            text: 'Frankly is powered by the Google Gemini API (gemini-3.6-flash, gemini-3.1-flash-lite, and gemini-3.7-flash resilient fallback ladders) executing server-side with strict PII-scrubbing and ephemeral in-memory debrief handling.',
+            text: 'Frankly is powered by the Google Gemini API (gemini-3.6-flash, gemini-3.1-flash-lite, and gemini-3.7-flash resilient fallback ladders). Reflection text is sent through Write-Frankly server proxy (/api/gemini/reflect) with automated PII scrubbing rather than processed on your device, and reflections are not used for model training.',
           },
         },
       ],

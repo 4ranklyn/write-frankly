@@ -207,7 +207,7 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     expect(writeA).toBeDefined();
 
     // Assert every sensitive field is stored as ENC: v2-aes-gcm ciphertext
-    for (const field of ['title', 'initialThought', 'location', 'summary', 'tags'] as const) {
+    for (const field of ['title', 'initialThought', 'location', 'summary', 'mood', 'tags'] as const) {
       const val = writeA!.data[field];
       expect(typeof val).toBe('string');
       expect((val as string).startsWith('ENC:')).toBe(true);
@@ -224,6 +224,7 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     expect(decryptedA.initialThought).toBe(entryA.initialThought);
     expect(decryptedA.location).toBe(entryA.location);
     expect(decryptedA.summary).toBe(entryA.summary);
+    expect(decryptedA.mood).toBe(entryA.mood);
     expect(decryptedA.tags).toEqual(entryA.tags);
     expect(decryptedA.messages[0].content).toBe(entryA.messages[0].content);
 
@@ -357,6 +358,7 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
       initialThought: await encV1('Old V1 Thought'),
       location: await encV1('Seattle, WA'),
       summary: 'Old plaintext summary',
+      mood: 'grateful',
       tags: ['old-tag-1', 'old-tag-2'],
       messages: [
         {
@@ -379,6 +381,9 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     expect((migratedDoc.title as string).startsWith('ENC:')).toBe(true);
     expect((JSON.parse((migratedDoc.title as string).slice(4)) as EncryptedPayload).version).toBe('v2-aes-gcm');
     expect((migratedDoc.summary as string).startsWith('ENC:')).toBe(true);
+    expect(typeof migratedDoc.mood).toBe('string');
+    expect((migratedDoc.mood as string).startsWith('ENC:')).toBe(true);
+    expect((JSON.parse((migratedDoc.mood as string).slice(4)) as EncryptedPayload).version).toBe('v2-aes-gcm');
     expect(typeof migratedDoc.tags).toBe('string');
     expect((migratedDoc.tags as string).startsWith('ENC:')).toBe(true);
 
@@ -388,6 +393,7 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     expect(decrypted.initialThought).toBe('Old V1 Thought');
     expect(decrypted.location).toBe('Seattle, WA');
     expect(decrypted.summary).toBe('Old plaintext summary');
+    expect(decrypted.mood).toBe('grateful');
     expect(decrypted.tags).toEqual(['old-tag-1', 'old-tag-2']);
     expect(decrypted.messages[0].content).toBe('Old V1 message');
 
@@ -417,5 +423,36 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     await expect(saveJournalEntry('real-user-1', makeEntry('real-user-1', 'e1'))).rejects.toThrow(
       /ENCRYPTION_KEY_LOCKED/
     );
+  });
+
+  it('decrypts legacy unencrypted mood values cleanly and falls back safely when mood decryption fails', async () => {
+    const userId = 'user-legacy-mood-read';
+    await setupUserPassphrase(userId, 'MoodCompatPass!2026');
+
+    // Legacy document with unencrypted plaintext mood
+    const legacyPlaintextDoc: Record<string, unknown> = {
+      id: 'legacy-mood-1',
+      userId,
+      title: await encryptString('Legacy Mood Entry', userId),
+      initialThought: await encryptString('Checking mood compatibility', userId),
+      summary: 'Plaintext legacy summary',
+      mood: 'stressed',
+      tags: ['work'],
+      messages: [],
+      createdAt: 1700000000000,
+      updatedAt: 1700000000000,
+    };
+
+    const decryptedLegacy = await decryptEntryDocument('legacy-mood-1', legacyPlaintextDoc, userId);
+    expect(decryptedLegacy.mood).toBe('stressed');
+
+    // Corrupted encrypted mood falls back to 'thoughtful' rather than '[[Decryption Failed]]'
+    const corruptedMoodDoc: Record<string, unknown> = {
+      ...legacyPlaintextDoc,
+      id: 'corrupted-mood-1',
+      mood: 'ENC:{"ciphertext":"invalid","iv":"invalid","version":"v2-aes-gcm"}',
+    };
+    const decryptedCorrupted = await decryptEntryDocument('corrupted-mood-1', corruptedMoodDoc, userId);
+    expect(decryptedCorrupted.mood).toBe('thoughtful');
   });
 });
