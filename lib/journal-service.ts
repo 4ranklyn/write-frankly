@@ -398,6 +398,13 @@ export async function decryptEntryDocument(
   const decryptedSummary = typeof data.summary === 'string' && data.summary
     ? await decryptString(data.summary, userId)
     : '';
+  const rawMood = typeof data.mood === 'string' && data.mood
+    ? await decryptString(data.mood, userId)
+    : '';
+  const decryptedMood: JournalEntry['mood'] =
+    rawMood && rawMood !== '[[Decryption Failed]]'
+      ? (rawMood as JournalEntry['mood'])
+      : 'thoughtful';
   const decryptedTags = await decryptTags(data.tags, userId);
 
   return {
@@ -406,7 +413,7 @@ export async function decryptEntryDocument(
     title: cleanTitle,
     initialThought: decryptedInitialThought,
     summary: decryptedSummary,
-    mood: (data.mood as JournalEntry['mood']) || 'thoughtful',
+    mood: decryptedMood,
     tags: decryptedTags,
     messages: decryptedMessages,
     createdAt: typeof data.createdAt === 'number' ? data.createdAt : Date.now(),
@@ -565,6 +572,9 @@ export async function saveJournalEntry(
   const encryptedSummary = entry.summary
     ? await encryptString(entry.summary, userId)
     : entry.summary;
+  const encryptedMood = entry.mood
+    ? await encryptString(entry.mood, userId)
+    : entry.mood;
   const encryptedTags = await encryptTags(entry.tags || [], userId);
 
   const cleanPayload = sanitizePayload({
@@ -573,6 +583,7 @@ export async function saveJournalEntry(
     initialThought: encryptedInitialThought,
     location: encryptedLocation,
     summary: encryptedSummary,
+    mood: encryptedMood,
     tags: encryptedTags,
     messages: encryptedMessages,
     userId,

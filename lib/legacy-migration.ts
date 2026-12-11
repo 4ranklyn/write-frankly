@@ -49,7 +49,7 @@ export function isV1EncryptedString(value: unknown): boolean {
  * or unencrypted summary/tags that should be migrated to v2-aes-gcm.
  */
 export function entryNeedsV1Migration(data: Record<string, unknown>): boolean {
-  const stringFields = ['title', 'initialThought', 'location', 'summary'] as const;
+  const stringFields = ['title', 'initialThought', 'location', 'summary', 'mood'] as const;
   for (const field of stringFields) {
     const val = data[field];
     if (typeof val === 'string' && val.length > 0) {
@@ -57,8 +57,8 @@ export function entryNeedsV1Migration(data: Record<string, unknown>): boolean {
       if (env?.version === 'v1-aes-gcm') {
         return true;
       }
-      // Legacy summary was stored as plaintext string
-      if (field === 'summary' && !val.startsWith('ENC:')) {
+      // Legacy summary and mood were stored as plaintext strings
+      if ((field === 'summary' || field === 'mood') && !val.startsWith('ENC:')) {
         return true;
       }
     }
@@ -159,6 +159,7 @@ export async function migrateEntryDataV1ToV2(
   const nextInitialThought = await reencryptStringField(data.initialThought, legacyKey, v2Key);
   const nextLocation = await reencryptStringField(data.location, legacyKey, v2Key);
   const nextSummary = await reencryptStringField(data.summary, legacyKey, v2Key);
+  const nextMood = await reencryptStringField(data.mood, legacyKey, v2Key);
 
   let nextTags: unknown = data.tags;
   if (Array.isArray(data.tags)) {
@@ -197,6 +198,7 @@ export async function migrateEntryDataV1ToV2(
     ...(nextInitialThought !== undefined ? { initialThought: nextInitialThought } : {}),
     ...(nextLocation !== undefined ? { location: nextLocation } : {}),
     ...(nextSummary !== undefined ? { summary: nextSummary } : {}),
+    ...(nextMood !== undefined ? { mood: nextMood } : {}),
     tags: nextTags,
     messages: nextMessages,
     encryptionVersion: 'v2-aes-gcm',
