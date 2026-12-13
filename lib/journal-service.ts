@@ -36,6 +36,30 @@ import {
 } from './crypto';
 import { migrateUserV1EntriesToV2 } from './legacy-migration';
 
+export type CloudSyncOperation =
+  | 'save'
+  | 'updateMessages'
+  | 'delete'
+  | 'savePreferences';
+
+/**
+ * Typed error thrown when a cloud Firestore write/delete fails after localStorage
+ * has already been updated. Guest mode remains strictly local and never throws this error.
+ */
+export class CloudSyncError extends Error {
+  public readonly operation: CloudSyncOperation;
+  public readonly isLocallySaved = true as const;
+  public readonly cause?: unknown;
+
+  constructor(operation: CloudSyncOperation, message: string, cause?: unknown) {
+    super(message);
+    this.name = 'CloudSyncError';
+    this.operation = operation;
+    this.cause = cause;
+    Object.setPrototypeOf(this, new.target.prototype);
+  }
+}
+
 export interface UserEncryptionMetadata {
   version: 2;
   kdf: 'PBKDF2-SHA256';
@@ -586,7 +610,7 @@ export function mergeJournalEntries(
   for (const entry of realtimeEntries) {
     byId.set(entry.id, entry);
   }
-  if (pendingSyncEntry && byId.has(pendingSyncEntry.id)) {
+  if (pendingSyncEntry) {
     byId.set(pendingSyncEntry.id, pendingSyncEntry);
   }
   return Array.from(byId.values()).sort((a, b) => b.updatedAt - a.updatedAt);
@@ -874,10 +898,13 @@ export async function saveJournalEntry(
     const entryRef = doc(db, 'users', userId, 'entries', entry.id);
     await setDoc(entryRef, cleanPayload, { merge: true });
   } catch (err) {
-    if (options?.requireRemote) {
-      throw err;
-    }
     console.warn('Firestore setDoc notice (saved locally):', err);
+    void options?.requireRemote;
+    throw new CloudSyncError(
+      'save',
+      err instanceof Error ? err.message : 'Failed to sync reflection to Firestore.',
+      err
+    );
   }
 }
 
@@ -955,6 +982,11 @@ export async function updateEntryMessages(
     await updateDoc(entryRef, cleanPayload);
   } catch (err) {
     console.warn('Firestore updateDoc notice (updated locally):', err);
+    throw new CloudSyncError(
+      'updateMessages',
+      err instanceof Error ? err.message : 'Failed to sync reflection messages to Firestore.',
+      err
+    );
   }
 }
 
@@ -981,6 +1013,11 @@ export async function deleteJournalEntry(
     await deleteDoc(entryRef);
   } catch (err) {
     console.warn('Firestore deleteDoc notice (removed locally):', err);
+    throw new CloudSyncError(
+      'delete',
+      err instanceof Error ? err.message : 'Failed to delete reflection from Firestore.',
+      err
+    );
   }
 }
 
@@ -1100,5 +1137,10 @@ export async function saveUserPreferences(userId?: string, prefs: UserPreference
     await setDoc(settingsRef, sanitized, { merge: true });
   } catch (err) {
     console.warn('Firestore saveUserPreferences notice (persisted locally):', err);
+    throw new CloudSyncError(
+      'savePreferences',
+      err instanceof Error ? err.message : 'Failed to sync preferences to Firestore.',
+      err
+    );
   }
 }

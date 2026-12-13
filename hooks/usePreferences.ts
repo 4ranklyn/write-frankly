@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { auth } from '@/lib/firebase';
-import { UserPreferences, normalizePersonality } from '@/types/journal';
+import { AIPersonality, UserPreferences } from '@/types/journal';
 import {
+  CloudSyncError,
   loadUserPreferences,
   saveUserPreferences,
   loadLocalPreferences,
@@ -49,9 +50,18 @@ function sanitizeAndFilterPreferences(raw: Partial<UserPreferences>): UserPrefer
   return JSON.parse(JSON.stringify(clean));
 }
 
-export function usePreferences() {
+export interface UsePreferencesOptions {
+  onSyncError?: (error: CloudSyncError, preferences: UserPreferences) => void;
+}
+
+export function usePreferences(options?: UsePreferencesOptions) {
   const { user } = useAuth();
   const isGuest = !user || !user.uid || user.uid.startsWith('guest_') || Boolean(user.isAnonymous);
+  const onSyncErrorRef = useRef(options?.onSyncError);
+
+  useEffect(() => {
+    onSyncErrorRef.current = options?.onSyncError;
+  }, [options?.onSyncError]);
 
   const [preferences, setPreferences] = useState<UserPreferences>(() => {
     const initial = loadLocalPreferences(user?.uid);
@@ -96,12 +106,22 @@ export function usePreferences() {
   }, [user?.uid, isGuest]);
 
   const updatePreferences = useCallback(
-    async (newPrefs: UserPreferences) => {
+    async (newPrefs: UserPreferences): Promise<boolean> => {
       const sanitizedPrefs = sanitizeAndFilterPreferences(newPrefs);
       setPreferences(sanitizedPrefs);
       if (user?.uid) {
-        await saveUserPreferences(user.uid, sanitizedPrefs);
+        try {
+          await saveUserPreferences(user.uid, sanitizedPrefs);
+          return true;
+        } catch (err: unknown) {
+          if (err instanceof CloudSyncError) {
+            onSyncErrorRef.current?.(err, sanitizedPrefs);
+            return false;
+          }
+          throw err;
+        }
       }
+      return true;
     },
     [user]
   );

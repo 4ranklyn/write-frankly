@@ -15,9 +15,11 @@ import {
   STARTERS_BY_PERSONALITY,
 } from '@/types/journal';
 import {
+  CloudSyncError,
   subscribeToUserEntries,
   saveJournalEntry,
   deleteJournalEntry,
+  saveUserPreferences,
   fetchOlderUserEntries,
   mergeJournalEntries,
   loadGuestDraft,
@@ -26,6 +28,7 @@ import {
   DEFAULT_ENTRIES_PAGE_SIZE,
   JournalEntriesCursor,
 } from '@/lib/journal-service';
+import { FailedSyncTarget, resolveRetrySyncTarget } from '@/lib/sync-retry';
 import { applyDebriefMessagesToEntry, resolveLatestEntry } from '@/lib/debrief-messages';
 import { getCurrentTimestamp, generateUniqueId, formatDateTime, formatTimeOnly, formatDisplayLocation } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
@@ -108,13 +111,27 @@ export function Dashboard({
   const [starterShuffleIdx, setStarterShuffleIdx] = useState<number>(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const isMountedRef = useRef<boolean>(true);
+  const lastFailedSyncRef = useRef<FailedSyncTarget | null>(null);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+      if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
+    };
+  }, []);
+
   const setSaveStatus = (status: 'saved' | 'saving' | 'error') => {
+    if (!isMountedRef.current) return;
     setRawSaveStatus(status);
     if (status === 'saved') {
       setShowSavedCheckmark(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
       savedTimerRef.current = setTimeout(() => {
-        setShowSavedCheckmark(false);
+        if (isMountedRef.current) {
+          setShowSavedCheckmark(false);
+        }
       }, 2000);
     } else {
       setShowSavedCheckmark(false);
@@ -130,7 +147,15 @@ export function Dashboard({
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [isTonePopUpOpen, setIsTonePopUpOpen] = useState(false);
 
-  const { preferences, updatePreferences: handleUpdatePreferences } = usePreferences();
+  const { preferences, updatePreferences: handleUpdatePreferences } = usePreferences({
+    onSyncError: (err, failedPrefs) => {
+      lastFailedSyncRef.current = { type: 'savePreferences', preferences: failedPrefs };
+      if (isMountedRef.current) {
+        setErrorMessage(err.message);
+        setSaveStatus('error');
+      }
+    },
+  });
   const [isPersonalitySettingsOpen, setIsPersonalitySettingsOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -158,21 +183,36 @@ export function Dashboard({
     checkInTargetEntryRef.current = checkInTargetEntry;
   }, [checkInTargetEntry]);
 
-  const { scheduleSync, flushPendingSync } = useAutoSync(async () => {
+  const { scheduleSync, flushPendingSync, cancelPendingSync } = useAutoSync(async () => {
     if (!user || isGuest || !pendingSyncEntryRef.current) return;
-    
+
     const entryToSave = pendingSyncEntryRef.current;
-    setSaveStatus('saving');
+    if (isMountedRef.current) {
+      setSaveStatus('saving');
+    }
     try {
       await saveJournalEntry(user.uid, entryToSave);
       if (pendingSyncEntryRef.current === entryToSave) {
         pendingSyncEntryRef.current = null;
       }
-      setSaveStatus('saved');
-      setErrorMessage(null);
-    } catch {
-      setErrorMessage('Failed to sync metadata to Firestore.');
-      setSaveStatus('error');
+      if (
+        lastFailedSyncRef.current?.type === 'save' &&
+        lastFailedSyncRef.current.entry.id === entryToSave.id
+      ) {
+        lastFailedSyncRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setSaveStatus('saved');
+        setErrorMessage(null);
+      }
+    } catch (err: unknown) {
+      lastFailedSyncRef.current = { type: 'save', entry: entryToSave };
+      if (isMountedRef.current) {
+        setErrorMessage(
+          err instanceof Error ? err.message : 'Failed to sync metadata to Firestore.'
+        );
+        setSaveStatus('error');
+      }
     }
   }, 1000);
 
@@ -430,40 +470,81 @@ export function Dashboard({
     setSaveStatus('saving');
     try {
       await saveJournalEntry(user.uid, newEntry);
+      if (
+        lastFailedSyncRef.current?.type === 'save' &&
+        lastFailedSyncRef.current.entry.id === newId
+      ) {
+        lastFailedSyncRef.current = null;
+      }
       setSelectedEntryId(newId);
       setSaveStatus('saved');
       setErrorMessage(null);
       if (typeof window !== 'undefined' && window.innerWidth < 768) onCloseSidebar();
     } catch (err: unknown) {
+      pendingSyncEntryRef.current = newEntry;
+      lastFailedSyncRef.current = { type: 'save', entry: newEntry };
+      setEntries((prev) => [newEntry, ...prev.filter((e) => e.id !== newId)]);
+      setSelectedEntryId(newId);
       setErrorMessage(`Failed to initialize reflection in Firestore: ${err instanceof Error ? err.message : 'Error'}`);
       setSaveStatus('error');
     }
   };
 
-  const handleUpdateMetadata = (updates: Partial<JournalEntry>) => {
+  const handleUpdateMetadata = async (updates: Partial<JournalEntry>) => {
     if (!user || !activeEntry) return;
     const updated: JournalEntry = JSON.parse(JSON.stringify({ ...activeEntry, ...updates, updatedAt: getCurrentTimestamp() }));
-    
+
     setEntries((prev) => prev.map((e) => (e.id === updated.id ? updated : e)));
-    
+
     if (isGuest) {
       setGuestEntry(updated);
-      void saveJournalEntry(user.uid, updated);
-    } else {
-      pendingSyncEntryRef.current = updated;
-      scheduleSync();
+      if (updates.isFinalized) {
+        await saveJournalEntry(user.uid, updated);
+        setSaveStatus('saved');
+        setSaveToastMessage('✓ Reflection saved securely');
+      } else {
+        void saveJournalEntry(user.uid, updated);
+      }
+      return;
     }
-    
+
     if (updates.isFinalized) {
-      flushPendingSync();
-      setSaveStatus('saved');
-      setSaveToastMessage('✓ Reflection saved securely');
+      cancelPendingSync();
+      pendingSyncEntryRef.current = updated;
+      setSaveStatus('saving');
+      try {
+        await saveJournalEntry(user.uid, updated);
+        if (pendingSyncEntryRef.current === updated) {
+          pendingSyncEntryRef.current = null;
+        }
+        if (
+          lastFailedSyncRef.current?.type === 'save' &&
+          lastFailedSyncRef.current.entry.id === updated.id
+        ) {
+          lastFailedSyncRef.current = null;
+        }
+        if (isMountedRef.current) {
+          setSaveStatus('saved');
+          setErrorMessage(null);
+          setSaveToastMessage('✓ Reflection saved securely');
+        }
+      } catch (err: unknown) {
+        lastFailedSyncRef.current = { type: 'save', entry: updated };
+        if (isMountedRef.current) {
+          setErrorMessage(err instanceof Error ? err.message : 'Failed to save reflection');
+          setSaveStatus('error');
+        }
+      }
+      return;
     }
+
+    pendingSyncEntryRef.current = updated;
+    scheduleSync();
   };
 
   const handleSaveAndFinish = async () => {
     if (!activeEntry) return;
-    flushPendingSync();
+    cancelPendingSync();
 
     const finalizedTimestamp = getCurrentTimestamp();
     const finalizedEntry: JournalEntry = JSON.parse(JSON.stringify(sanitizePayload({
@@ -477,29 +558,44 @@ export function Dashboard({
     setEntries((prev) => [finalizedEntry, ...prev.filter((e) => e.id !== finalizedEntry.id)]);
     if (isGuest) {
       setGuestEntry(finalizedEntry);
+    } else {
+      pendingSyncEntryRef.current = finalizedEntry;
     }
-
-    // High-contrast floating toast confirmation
-    setSaveToastMessage('✓ Reflection saved securely');
-
-    // Deterministically navigate to "My Reflections" list
-    setSelectedEntryId(null);
 
     setSaveStatus('saving');
     try {
       if (user) {
         await saveJournalEntry(user.uid, finalizedEntry);
       }
-      pendingSyncEntryRef.current = null;
-      setSaveStatus('saved');
-      setErrorMessage(null);
+      if (pendingSyncEntryRef.current === finalizedEntry) {
+        pendingSyncEntryRef.current = null;
+      }
+      if (
+        lastFailedSyncRef.current?.type === 'save' &&
+        lastFailedSyncRef.current.entry.id === finalizedEntry.id
+      ) {
+        lastFailedSyncRef.current = null;
+      }
+      if (isMountedRef.current) {
+        setSaveStatus('saved');
+        setErrorMessage(null);
+        // Gate confirmation toast and navigation on cloud write success
+        setSaveToastMessage('✓ Reflection saved securely');
+        setSelectedEntryId(null);
 
-      if (isGuest) {
-        setShowGuestAccountPrompt(true);
+        if (isGuest) {
+          setShowGuestAccountPrompt(true);
+        }
       }
     } catch (err: unknown) {
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to save reflection');
-      setSaveStatus('error');
+      if (!isGuest) {
+        pendingSyncEntryRef.current = finalizedEntry;
+        lastFailedSyncRef.current = { type: 'save', entry: finalizedEntry };
+      }
+      if (isMountedRef.current) {
+        setErrorMessage(err instanceof Error ? err.message : 'Failed to save reflection');
+        setSaveStatus('error');
+      }
     }
   };
 
@@ -546,29 +642,72 @@ export function Dashboard({
   }, [isTonePopUpOpen]);
 
   const handleRetrySave = async () => {
-    if (isRetryingSave || !activeEntry) return;
+    if (isRetryingSave || !user) return;
+    const target = resolveRetrySyncTarget(
+      lastFailedSyncRef.current,
+      pendingSyncEntryRef.current,
+      activeEntry
+    );
+    if (!target) return;
+
     setIsRetryingSave(true);
     setSaveStatus('saving');
-    const cleanEntry: JournalEntry = JSON.parse(JSON.stringify(sanitizePayload(activeEntry)));
     try {
-      if (isGuest) {
-        setGuestEntry(cleanEntry);
-        setEntries((prev) => prev.map((e) => (e.id === cleanEntry.id ? cleanEntry : e)));
-        if (user) {
-          await saveJournalEntry(user.uid, cleanEntry);
+      if (target.type === 'delete') {
+        await deleteJournalEntry(user.uid, target.entryId);
+        realtimeEntriesRef.current = realtimeEntriesRef.current.filter((e) => e.id !== target.entryId);
+        olderEntriesRef.current = olderEntriesRef.current.filter((e) => e.id !== target.entryId);
+        const remaining = mergeJournalEntries(
+          realtimeEntriesRef.current,
+          olderEntriesRef.current,
+          pendingSyncEntryRef.current
+        );
+        lastFailedSyncRef.current = null;
+        if (isMountedRef.current) {
+          setEntries(remaining);
+          if (selectedEntryId === target.entryId) {
+            setSelectedEntryId(remaining[0]?.id || null);
+          }
+          setSaveStatus('saved');
+          setErrorMessage(null);
+          setSaveToastMessage('Reflection deleted from cloud');
         }
-      } else if (user) {
-        await saveJournalEntry(user.uid, cleanEntry);
-        pendingSyncEntryRef.current = null;
+      } else if (target.type === 'savePreferences') {
+        await saveUserPreferences(user.uid, target.preferences);
+        lastFailedSyncRef.current = null;
+        if (isMountedRef.current) {
+          setSaveStatus('saved');
+          setErrorMessage(null);
+          setSaveToastMessage('Preferences synced successfully');
+        }
+      } else {
+        const cleanEntry: JournalEntry = JSON.parse(JSON.stringify(sanitizePayload(target.entry)));
+        if (isGuest) {
+          setGuestEntry(cleanEntry);
+          setEntries((prev) => prev.map((e) => (e.id === cleanEntry.id ? cleanEntry : e)));
+          await saveJournalEntry(user.uid, cleanEntry);
+        } else {
+          await saveJournalEntry(user.uid, cleanEntry);
+          if (pendingSyncEntryRef.current?.id === cleanEntry.id) {
+            pendingSyncEntryRef.current = null;
+          }
+        }
+        lastFailedSyncRef.current = null;
+        if (isMountedRef.current) {
+          setSaveStatus('saved');
+          setErrorMessage(null);
+          setSaveToastMessage('Reflection synced successfully');
+        }
       }
-      setSaveStatus('saved');
-      setErrorMessage(null);
-      setSaveToastMessage('Reflection synced successfully');
     } catch (err: unknown) {
-      setSaveStatus('error');
-      setErrorMessage(err instanceof Error ? err.message : 'Failed to sync reflection.');
+      if (isMountedRef.current) {
+        setSaveStatus('error');
+        setErrorMessage(err instanceof Error ? err.message : 'Failed to sync reflection.');
+      }
     } finally {
-      setIsRetryingSave(false);
+      if (isMountedRef.current) {
+        setIsRetryingSave(false);
+      }
     }
   };
 
@@ -601,6 +740,7 @@ export function Dashboard({
     setPromptInput('');
     setIsGenerating(true);
     setSaveStatus('saving');
+    let latestEntryForRetry: JournalEntry = updatedEntry;
 
     try {
       if (isGuest) {
@@ -608,7 +748,12 @@ export function Dashboard({
         setEntries([updatedEntry]);
         await saveJournalEntry(user.uid, updatedEntry);
       } else {
+        pendingSyncEntryRef.current = updatedEntry;
+        setEntries((prev) => prev.map((e) => (e.id === updatedEntry.id ? updatedEntry : e)));
         await saveJournalEntry(user.uid, updatedEntry);
+        if (pendingSyncEntryRef.current === updatedEntry) {
+          pendingSyncEntryRef.current = null;
+        }
       }
 
       const response = await fetch('/api/gemini/reflect', {
@@ -689,17 +834,28 @@ export function Dashboard({
         updatedAt: aiTimestamp,
       });
 
+      latestEntryForRetry = finalEntry;
       if (isGuest) {
         setGuestEntry(finalEntry);
         setEntries([finalEntry]);
         await saveJournalEntry(user.uid, finalEntry);
       } else {
+        pendingSyncEntryRef.current = finalEntry;
+        setEntries((prev) => prev.map((e) => (e.id === finalEntry.id ? finalEntry : e)));
         await saveJournalEntry(user.uid, finalEntry);
+        if (pendingSyncEntryRef.current === finalEntry) {
+          pendingSyncEntryRef.current = null;
+        }
       }
 
+      lastFailedSyncRef.current = null;
       setSaveStatus('saved');
       setErrorMessage(null);
     } catch (err: unknown) {
+      if (!isGuest && err instanceof CloudSyncError) {
+        pendingSyncEntryRef.current = latestEntryForRetry;
+        lastFailedSyncRef.current = { type: 'save', entry: latestEntryForRetry };
+      }
       setErrorMessage(`Reflection could not be saved: ${err instanceof Error ? err.message : 'Error communicating with Gemini'}`);
       setSaveStatus('error');
     } finally {
@@ -733,11 +889,24 @@ export function Dashboard({
       );
       setEntries(remaining);
       setDeleteConfirmId(null);
+      if (
+        lastFailedSyncRef.current?.type === 'delete' &&
+        lastFailedSyncRef.current.entryId === entryId
+      ) {
+        lastFailedSyncRef.current = null;
+      }
+      setSaveStatus('saved');
+      setErrorMessage(null);
       if (selectedEntryId === entryId) {
         setSelectedEntryId(remaining[0]?.id || null);
       }
-    } catch {
-      setErrorMessage('Failed to delete reflection from Firestore.');
+    } catch (err: unknown) {
+      lastFailedSyncRef.current = { type: 'delete', entryId };
+      setDeleteConfirmId(null);
+      setErrorMessage(
+        err instanceof Error ? err.message : 'Failed to delete reflection from Firestore.'
+      );
+      setSaveStatus('error');
     }
   };
 
@@ -1092,6 +1261,16 @@ export function Dashboard({
 
       {/* Main Workspace */}
       <main className="flex-1 flex flex-col overflow-hidden bg-white">
+        {errorMessage && (
+          <SyncErrorBanner
+            errorMessage={errorMessage}
+            onRetry={handleRetrySave}
+            isRetrying={isRetryingSave}
+            onDismiss={() => setErrorMessage(null)}
+            isLocallySaved={true}
+          />
+        )}
+
         {activeEntry ? (
           <>
             {/* Mobile Viewport Header (48px / h-12, md:hidden) */}
@@ -1120,17 +1299,34 @@ export function Dashboard({
                   <StatusRegion
                     as="span"
                     id="mobile-autosave-indicator"
-                    message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error'}
+                    message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving...' : 'Sync failed'}
                     className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in ml-1"
                   >
                     {saveStatus === 'saved' && (
-                      <span aria-hidden="true" className="text-[11px] text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none">✓</span>
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[11px] font-medium select-none leading-none"
+                      >
+                        ✓ Saved
+                      </span>
                     )}
                     {saveStatus === 'saving' && (
-                      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" />
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-700 text-[11px] font-medium select-none leading-none"
+                      >
+                        <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                        <span>Saving...</span>
+                      </span>
                     )}
                     {saveStatus === 'error' && (
-                      <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-rose-500" />
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-[11px] font-medium select-none leading-none"
+                      >
+                        <AlertCircle className="w-3 h-3 text-rose-600 shrink-0" />
+                        <span>Sync failed</span>
+                      </span>
                     )}
                   </StatusRegion>
                 )}
@@ -1215,17 +1411,37 @@ export function Dashboard({
                     <StatusRegion
                       as="span"
                       id="desktop-autosave-indicator"
-                      message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving' : 'Error saving'}
-                      className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in px-1"
+                      message={saveStatus === 'saved' ? 'Saved' : saveStatus === 'saving' ? 'Saving...' : 'Sync failed'}
+                      className="inline-flex shrink-0 items-center transition-opacity duration-300 animate-in fade-in"
                     >
                       {saveStatus === 'saved' && (
-                        <span aria-hidden="true" className="text-xs text-emerald-600 dark:text-emerald-400 font-semibold select-none leading-none" title="Saved">✓</span>
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-xs font-medium select-none leading-none"
+                          title="Saved"
+                        >
+                          ✓ Saved
+                        </span>
                       )}
                       {saveStatus === 'saving' && (
-                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse" title="Saving..." />
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-amber-50 border border-amber-200/80 text-amber-700 text-xs font-medium select-none leading-none"
+                          title="Saving..."
+                        >
+                          <Loader2 className="w-3 h-3 animate-spin shrink-0" />
+                          <span>Saving...</span>
+                        </span>
                       )}
                       {saveStatus === 'error' && (
-                        <span aria-hidden="true" className="w-1.5 h-1.5 rounded-full bg-rose-500" title="Error saving" />
+                        <span
+                          aria-hidden="true"
+                          className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-rose-50 border border-rose-200 text-rose-700 text-xs font-medium select-none leading-none"
+                          title="Sync failed"
+                        >
+                          <AlertCircle className="w-3.5 h-3.5 text-rose-600 shrink-0" />
+                          <span>Sync failed</span>
+                        </span>
                       )}
                     </StatusRegion>
                   )}
@@ -1330,16 +1546,6 @@ export function Dashboard({
                 </span>
               </div>
             </div>
-
-            {errorMessage && (
-              <SyncErrorBanner
-                errorMessage={errorMessage}
-                onRetry={handleRetrySave}
-                isRetrying={isRetryingSave}
-                onDismiss={() => setErrorMessage(null)}
-                isLocallySaved={true}
-              />
-            )}
 
             {isGuest && (
               <GuestModeBanner
@@ -1608,12 +1814,14 @@ export function Dashboard({
                                         type="button"
                                         id={`tone-option-${opt.id}`}
                                         onClick={async () => {
-                                          await handleUpdatePreferences({
+                                          const synced = await handleUpdatePreferences({
                                             ...preferences,
                                             personality: opt.id,
                                           });
                                           setIsTonePopUpOpen(false);
-                                          setSaveToastMessage(`Tone set to ${opt.label}`);
+                                          if (synced) {
+                                            setSaveToastMessage(`Tone set to ${opt.label}`);
+                                          }
                                         }}
                                         className={`w-full flex items-center justify-between px-2.5 py-1.5 rounded-xl text-left transition-colors cursor-pointer ${
                                           isActive
@@ -2158,15 +2366,54 @@ export function Dashboard({
                     setGuestEntry(updated);
                     setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
                     if (user) await saveJournalEntry(user.uid, updated);
-                  } else {
-                    setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
-                    if (user) await saveJournalEntry(user.uid, updated);
+                    return true;
+                  }
+
+                  setEntries((prev) => prev.map((e) => (e.id === targetEntry.id ? updated : e)));
+                  if (!user) return true;
+
+                  pendingSyncEntryRef.current = updated;
+                  setSaveStatus('saving');
+                  try {
+                    await saveJournalEntry(user.uid, updated);
+                    if (pendingSyncEntryRef.current === updated) {
+                      pendingSyncEntryRef.current = null;
+                    }
+                    if (
+                      lastFailedSyncRef.current?.type === 'save' &&
+                      lastFailedSyncRef.current.entry.id === updated.id
+                    ) {
+                      lastFailedSyncRef.current = null;
+                    }
+                    if (isMountedRef.current) {
+                      setSaveStatus('saved');
+                      setErrorMessage(null);
+                    }
+                    return true;
+                  } catch (err: unknown) {
+                    pendingSyncEntryRef.current = updated;
+                    lastFailedSyncRef.current = { type: 'save', entry: updated };
+                    if (isMountedRef.current) {
+                      setErrorMessage(
+                        err instanceof Error
+                          ? err.message
+                          : 'Failed to sync debrief messages to Firestore.'
+                      );
+                      setSaveStatus('error');
+                    }
+                    return false;
                   }
                 }
               : undefined
           }
           isGuest={isGuest}
           onSaveSuccess={(msg) => setSaveToastMessage(msg || 'Debrief saved successfully')}
+          onSyncError={(err) => {
+            if (isMountedRef.current) {
+              setErrorMessage(err.message);
+              setSaveStatus('error');
+            }
+          }}
         />
       )}
 
@@ -2175,7 +2422,9 @@ export function Dashboard({
         isOpen={isPersonalitySettingsOpen}
         onClose={() => setIsPersonalitySettingsOpen(false)}
         currentPreferences={preferences}
-        onSave={handleUpdatePreferences}
+        onSave={async (updated) => {
+          await handleUpdatePreferences(updated);
+        }}
       />
 
       {/* Intent-Driven Guest Account Toast Prompt */}
