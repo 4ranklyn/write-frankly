@@ -106,7 +106,7 @@ describe('Workspace UX, Performance & Accessibility Sweep', () => {
         guestId: 'guest_abc',
         fallbackEntry: null,
       };
-      expect(resolveRetrySyncTarget(migrationFailure, null)).toEqual(migrationFailure);
+      expect(resolveRetrySyncTarget(migrationFailure, null, null)).toEqual(migrationFailure);
     });
   });
 
