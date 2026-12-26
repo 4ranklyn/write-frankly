@@ -95,12 +95,55 @@ export type EntryMood =
   | 'neutral'
   | 'curious';
 
+export const VALID_MOODS: ReadonlySet<EntryMood> = new Set<EntryMood>([
+  'thoughtful',
+  'productive',
+  'grateful',
+  'stressed',
+  'inspired',
+  'neutral',
+  'curious',
+]);
+
+export function normalizeMood(val: unknown): EntryMood {
+  if (typeof val === 'string' && VALID_MOODS.has(val as EntryMood)) {
+    return val as EntryMood;
+  }
+  return 'thoughtful';
+}
+
+export type ReflectMode =
+  | 'general'
+  | 'reflect'
+  | 'summarize'
+  | 'action_items'
+  | 'reframe'
+  | 'debrief'
+  | 'global_checkin';
+
+export const VALID_REFLECT_MODES: ReadonlySet<ReflectMode> = new Set<ReflectMode>([
+  'general',
+  'reflect',
+  'summarize',
+  'action_items',
+  'reframe',
+  'debrief',
+  'global_checkin',
+]);
+
+export function normalizeReflectMode(val: unknown): ReflectMode {
+  if (typeof val === 'string' && VALID_REFLECT_MODES.has(val as ReflectMode)) {
+    return val as ReflectMode;
+  }
+  return 'reflect';
+}
+
 export interface ChatMessage {
   id: string;
   role: 'user' | 'assistant';
   content: string;
   timestamp: number;
-  mode?: 'general' | 'reflect' | 'summarize' | 'action_items' | 'reframe' | 'debrief' | 'global_checkin';
+  mode?: ReflectMode;
 }
 
 export interface JournalEntry {

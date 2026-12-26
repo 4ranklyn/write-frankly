@@ -1,11 +1,12 @@
 'use client';
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { AUTH_REQUIRED_MESSAGE, fetchWithAuth } from '@/lib/auth-fetch';
 
 export type ReflectStreamPhase = 'idle' | 'reading' | 'synthesizing' | 'streaming';
 
 export interface ReflectStreamError {
-  kind: 'timeout' | 'network';
+  kind: 'timeout' | 'network' | 'auth';
   message: string;
 }
 
@@ -107,7 +108,7 @@ export function useReflectStream() {
           : null;
 
       try {
-        const response = await fetch('/api/gemini/reflect', {
+        const response = await fetchWithAuth('/api/gemini/reflect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(payload),
@@ -160,11 +161,17 @@ export function useReflectStream() {
           return { status: 'aborted', text: '' };
         }
 
+        const isAuthError = err instanceof Error && err.message === AUTH_REQUIRED_MESSAGE;
         const streamError: ReflectStreamError = timedOut
           ? {
               kind: 'timeout',
               message:
                 'Frankly is taking longer than usual to respond. Please check your connection and try again.',
+            }
+          : isAuthError
+          ? {
+              kind: 'auth',
+              message: AUTH_REQUIRED_MESSAGE,
             }
           : {
               kind: 'network',
