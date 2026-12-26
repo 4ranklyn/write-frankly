@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import {
   signInWithPopup,
+  signInAnonymously,
   signOut as fbSignOut,
   onAuthStateChanged,
 } from 'firebase/auth';
@@ -62,10 +63,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (currentUser) {
           setUser({
             uid: currentUser.uid,
-            displayName: currentUser.displayName,
+            displayName: currentUser.displayName || (currentUser.isAnonymous ? 'Guest Explorer' : null),
             email: currentUser.email,
             photoURL: currentUser.photoURL,
-            isAnonymous: false,
+            isAnonymous: Boolean(currentUser.isAnonymous),
           });
         } else {
           setUser(readSavedGuestUser());
@@ -154,6 +155,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       localStorage.setItem('reflect_guest_user', JSON.stringify(guestUser));
     }
     setUser(guestUser);
+
+    // Attempt Firebase Anonymous Auth so guests can obtain a short-lived ID token
+    // for rate-limited AI reflections when anonymous auth is enabled on the project.
+    void signInAnonymously(auth).catch(() => {
+      // Fall back silently to local-only guest mode if Anonymous Auth is disabled
+    });
   };
 
   const signOutUser = async () => {

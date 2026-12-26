@@ -32,6 +32,7 @@ import { FailedSyncTarget, resolveRetrySyncTarget } from '@/lib/sync-retry';
 import { applyDebriefMessagesToEntry, resolveLatestEntry } from '@/lib/debrief-messages';
 import { getCurrentTimestamp, generateUniqueId, formatDateTime, formatTimeOnly, formatDisplayLocation } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
+import { fetchWithAuth } from '@/lib/auth-fetch';
 import {
   Sparkles, Plus, Trash2, Download, Send, Search,
   AlertCircle, RefreshCw, Copy, Check, Lightbulb, Compass,
@@ -756,7 +757,7 @@ export function Dashboard({
         }
       }
 
-      const response = await fetch('/api/gemini/reflect', {
+      const response = await fetchWithAuth('/api/gemini/reflect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
