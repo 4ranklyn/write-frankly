@@ -90,6 +90,20 @@ vi.mock('firebase/firestore', () => ({
     }
     firestoreStore.delete(ref.path);
   },
+  writeBatch: () => {
+    const ops: Array<{ path: string; data: Record<string, unknown>; merge?: boolean }> = [];
+    return {
+      set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+        ops.push({ path: ref.path, data: { ...data }, merge: opts?.merge });
+      },
+      commit: async () => {
+        for (const op of ops) {
+          const existing = op.merge ? firestoreStore.get(op.path) ?? {} : {};
+          firestoreStore.set(op.path, { ...existing, ...op.data });
+        }
+      },
+    };
+  },
   onSnapshot: vi.fn(),
   query: vi.fn((ref) => ref),
   orderBy: vi.fn(),
@@ -180,11 +194,14 @@ describe('CloudSyncError propagation, localStorage preservation, and guest-mode 
     expect(syncErr.isLocallySaved).toBe(true);
     expect(syncErr.message).toContain('Firestore setDoc offline');
 
-    // Local mirror must still be written with ciphertext
-    const rawLocal = memoryStorage.get(`reflect_entries_${uid}`);
+    // Local mirror must still be written with ciphertext under per-entry key + index
+    const rawLocal = memoryStorage.get(`reflect_entry_${uid}_${entry.id}`);
     expect(rawLocal).toBeDefined();
     expect(rawLocal).toContain('ENC:');
     expect(rawLocal).toContain(entry.id);
+    const index = JSON.parse(memoryStorage.get(`reflect_entries_index_${uid}`) || '[]');
+    expect(index).toHaveLength(1);
+    expect(index[0].id).toBe(entry.id);
   });
 
   it('updateEntryMessages updates localStorage first and throws CloudSyncError when Firestore rejects', async () => {
@@ -215,15 +232,16 @@ describe('CloudSyncError propagation, localStorage preservation, and guest-mode 
     expect(syncErr.operation).toBe('updateMessages');
     expect(syncErr.isLocallySaved).toBe(true);
 
-    const stored = JSON.parse(memoryStorage.get(`reflect_entries_${uid}`) || '[]');
-    expect(stored[0].messages).toHaveLength(2);
-    expect(stored[0].summary).toMatch(/^ENC:/);
+    const stored = JSON.parse(memoryStorage.get(`reflect_entry_${uid}_${entry.id}`) || '{}');
+    expect(stored.messages).toHaveLength(2);
+    expect(stored.summary).toMatch(/^ENC:/);
   });
 
   it('deleteJournalEntry removes entry from localStorage first and throws CloudSyncError when Firestore rejects', async () => {
     const entry = makeEntry();
     await saveJournalEntry(uid, entry);
-    expect(JSON.parse(memoryStorage.get(`reflect_entries_${uid}`) || '[]')).toHaveLength(1);
+    expect(JSON.parse(memoryStorage.get(`reflect_entries_index_${uid}`) || '[]')).toHaveLength(1);
+    expect(memoryStorage.get(`reflect_entry_${uid}_${entry.id}`)).toBeDefined();
 
     failDeleteDoc = true;
     let caught: unknown;
@@ -238,7 +256,8 @@ describe('CloudSyncError propagation, localStorage preservation, and guest-mode 
     expect(syncErr.operation).toBe('delete');
     expect(syncErr.isLocallySaved).toBe(true);
 
-    expect(JSON.parse(memoryStorage.get(`reflect_entries_${uid}`) || '[]')).toHaveLength(0);
+    expect(JSON.parse(memoryStorage.get(`reflect_entries_index_${uid}`) || '[]')).toHaveLength(0);
+    expect(memoryStorage.get(`reflect_entry_${uid}_${entry.id}`)).toBeUndefined();
   });
 
   it('saveUserPreferences updates localStorage first and throws CloudSyncError when Firestore rejects', async () => {

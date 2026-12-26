@@ -27,14 +27,19 @@ import {
   EncryptedPayload,
   encryptText,
   generateRandomBytes,
+  generateRawDataKey,
   generateRecoveryKey,
+  importDataKey,
   isWebCryptoSupported,
   normalizeRecoveryKey,
   PBKDF2_ITERATIONS,
   SALT_BYTE_LENGTH,
+  unwrapDataKey,
+  unwrapDataKeyRaw,
   verifyKeyWithVerifier,
+  wrapDataKey,
 } from './crypto';
-import { migrateUserV1EntriesToV2 } from './legacy-migration';
+import { migrateUserV1EntriesToV2, reencryptUserEntriesToNewKey } from './legacy-migration';
 
 export type CloudSyncOperation =
   | 'save'
@@ -61,16 +66,99 @@ export class CloudSyncError extends Error {
 }
 
 export interface UserEncryptionMetadata {
-  version: 2;
+  version: 2 | 3;
   kdf: 'PBKDF2-SHA256';
   iterations: number;
   salt: string;
   verifier: EncryptedPayload;
   recoverySalt?: string;
   recoveryPayload?: EncryptedPayload;
+  wrappedDek?: EncryptedPayload;
+  recoveryWrappedDek?: EncryptedPayload;
   createdAt: number;
   updatedAt: number;
   migratedFromV1At?: number;
+  upgradedToV3At?: number;
+}
+
+export interface EncryptionMetadataResult {
+  metadata: UserEncryptionMetadata | null;
+  source: 'remote' | 'cache' | 'none';
+}
+
+const ENCRYPTION_METADATA_CACHE_PREFIX = 'frankly_enc_meta_';
+
+function isValidEncryptionMetadata(data: unknown): data is UserEncryptionMetadata {
+  if (!data || typeof data !== 'object') return false;
+  const candidate = data as Partial<UserEncryptionMetadata>;
+  if (typeof candidate.salt !== 'string' || !candidate.verifier) return false;
+  if (candidate.version === 2) return true;
+  if (candidate.version === 3) {
+    return Boolean(
+      candidate.wrappedDek &&
+        typeof candidate.wrappedDek.ciphertext === 'string' &&
+        typeof candidate.wrappedDek.iv === 'string'
+    );
+  }
+  return false;
+}
+
+function getMetadataCacheKey(userId: string): string {
+  return `${ENCRYPTION_METADATA_CACHE_PREFIX}${userId}`;
+}
+
+/**
+ * Reads cached public encryption metadata (salt, verifier, wrapped DEK) from localStorage for offline unlock.
+ * Never contains plaintext passphrases, recovery keys, or raw DEK bytes.
+ */
+export function getCachedEncryptionMetadata(userId: string): UserEncryptionMetadata | null {
+  if (typeof window === 'undefined' || !userId || userId.startsWith('guest_')) {
+    return null;
+  }
+  try {
+    const raw = localStorage.getItem(getMetadataCacheKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return isValidEncryptionMetadata(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Mirrors public encryption metadata to user-scoped localStorage so offline reloads can unlock local entries.
+ */
+export function cacheEncryptionMetadata(userId: string, metadata: UserEncryptionMetadata): void {
+  if (typeof window === 'undefined' || !userId || userId.startsWith('guest_')) {
+    return;
+  }
+  try {
+    localStorage.setItem(getMetadataCacheKey(userId), JSON.stringify(metadata));
+  } catch {
+    // Ignore storage quota errors for metadata mirror
+  }
+}
+
+/**
+ * Clears cached encryption metadata for a specific userId.
+ */
+export function clearCachedEncryptionMetadata(userId: string): void {
+  if (typeof window === 'undefined' || !userId || userId.startsWith('guest_')) {
+    return;
+  }
+  try {
+    localStorage.removeItem(getMetadataCacheKey(userId));
+  } catch {
+    // Ignore
+  }
+}
+
+function assertOnlineForVaultMutation(): void {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error(
+      'OFFLINE_REQUIRED: An active internet connection is required to update your vault security settings.'
+    );
+  }
 }
 
 // In-memory CryptoKey cache strictly scoped to a single authenticated userId.
@@ -116,31 +204,54 @@ export function getActiveEncryptionKey(userId: string): CryptoKey {
 }
 
 /**
- * Fetches a user's zero-knowledge encryption metadata (salt, KDF params, verifier) from Firestore.
+ * Fetches a user's zero-knowledge encryption metadata (salt, KDF params, verifier, wrapped DEK)
+ * from Firestore, falling back to user-scoped localStorage cache when Firestore is unreachable.
+ */
+export async function getUserEncryptionMetadataWithSource(
+  userId: string
+): Promise<EncryptionMetadataResult> {
+  if (!userId || userId.startsWith('guest_')) {
+    return { metadata: null, source: 'none' };
+  }
+
+  try {
+    const ref = doc(db, 'users', userId, 'settings', 'encryption');
+    const snap = await getDoc(ref);
+    if (!snap.exists()) {
+      clearCachedEncryptionMetadata(userId);
+      return { metadata: null, source: 'none' };
+    }
+    const data = snap.data();
+    if (!isValidEncryptionMetadata(data)) {
+      return { metadata: null, source: 'none' };
+    }
+    cacheEncryptionMetadata(userId, data);
+    return { metadata: data, source: 'remote' };
+  } catch (err) {
+    const cached = getCachedEncryptionMetadata(userId);
+    if (cached) {
+      return { metadata: cached, source: 'cache' };
+    }
+    throw err;
+  }
+}
+
+/**
+ * Fetches a user's zero-knowledge encryption metadata (salt, KDF params, verifier) from Firestore
+ * or local offline cache if Firestore is unreachable.
  */
 export async function getUserEncryptionMetadata(
   userId: string
 ): Promise<UserEncryptionMetadata | null> {
-  if (!userId || userId.startsWith('guest_')) {
-    return null;
-  }
-  const ref = doc(db, 'users', userId, 'settings', 'encryption');
-  const snap = await getDoc(ref);
-  if (!snap.exists()) {
-    return null;
-  }
-  const data = snap.data() as Partial<UserEncryptionMetadata>;
-  if (data.version !== 2 || typeof data.salt !== 'string' || !data.verifier) {
-    return null;
-  }
-  return data as UserEncryptionMetadata;
+  const result = await getUserEncryptionMetadataWithSource(userId);
+  return result.metadata;
 }
 
 /**
- * First-time passphrase setup for an authenticated user.
- * Generates a random 128-bit per-user salt, derives a non-extractable AES-256-GCM key locally,
- * creates an encrypted recovery payload using a one-time recovery key, stores only public KDF
- * metadata and ciphertext in Firestore, and migrates any legacy v1-aes-gcm entries.
+ * First-time passphrase setup for an authenticated user (version 3 envelope encryption).
+ * Generates a random 256-bit DEK, derives passphrase and recovery KEKs concurrently via Promise.all
+ * (600,000 PBKDF2-SHA256 iterations each), wraps the DEK twice, stores only public KDF metadata
+ * and ciphertext in Firestore + local offline cache, and migrates any legacy v1-aes-gcm entries.
  */
 export async function setupUserPassphrase(
   userId: string,
@@ -155,49 +266,71 @@ export async function setupUserPassphrase(
   if (!passphrase || passphrase.length < 8) {
     throw new Error('Passphrase must be at least 8 characters long');
   }
+  assertOnlineForVaultMutation();
 
+  // Generate all random inputs synchronously upfront so both 600k PBKDF2 derivations run concurrently
   const salt = generateRandomBytes(SALT_BYTE_LENGTH);
-  const key = await deriveKeyFromPassphrase(passphrase, salt, PBKDF2_ITERATIONS);
-  const verifier = await createKeyVerifier(key);
-
-  // Generate one-time recovery key and encrypt passphrase locally so recovery works without
-  // ever storing plaintext passphrase or raw key material in Firestore.
   const recoveryKey = generateRecoveryKey();
   const recoverySalt = generateRandomBytes(SALT_BYTE_LENGTH);
-  const recoveryWrappingKey = await deriveKeyFromPassphrase(
-    normalizeRecoveryKey(recoveryKey),
-    recoverySalt,
-    PBKDF2_ITERATIONS
-  );
-  const recoveryPayload = await encryptText(passphrase, recoveryWrappingKey);
+  const rawDekBytes = generateRawDataKey();
+
+  let dek: CryptoKey;
+  let verifier: EncryptedPayload;
+  let wrappedDek: EncryptedPayload;
+  let recoveryWrappedDek: EncryptedPayload;
+
+  try {
+    const [passphraseKek, recoveryKek] = await Promise.all([
+      deriveKeyFromPassphrase(passphrase, salt, PBKDF2_ITERATIONS),
+      deriveKeyFromPassphrase(normalizeRecoveryKey(recoveryKey), recoverySalt, PBKDF2_ITERATIONS),
+    ]);
+
+    dek = await importDataKey(rawDekBytes);
+
+    [verifier, wrappedDek, recoveryWrappedDek] = await Promise.all([
+      createKeyVerifier(dek),
+      wrapDataKey(rawDekBytes, passphraseKek),
+      wrapDataKey(rawDekBytes, recoveryKek),
+    ]);
+  } finally {
+    rawDekBytes.fill(0);
+  }
 
   const now = Date.now();
   const metadata: UserEncryptionMetadata = {
-    version: 2,
+    version: 3,
     kdf: 'PBKDF2-SHA256',
     iterations: PBKDF2_ITERATIONS,
     salt: bufferToBase64(salt),
     verifier,
+    wrappedDek,
     recoverySalt: bufferToBase64(recoverySalt),
-    recoveryPayload,
+    recoveryWrappedDek,
     createdAt: now,
     updatedAt: now,
   };
 
   const ref = doc(db, 'users', userId, 'settings', 'encryption');
   await setDoc(ref, sanitizePayload(metadata), { merge: true });
+  cacheEncryptionMetadata(userId, metadata);
 
-  setEncryptionKey(userId, key);
+  setEncryptionKey(userId, dek);
 
   let migratedCount = 0;
   try {
-    const migration = await migrateUserV1EntriesToV2(userId, key);
+    const migration = await migrateUserV1EntriesToV2(userId, dek);
     migratedCount = migration.migratedCount;
+    const migratedAt = Date.now();
     await setDoc(
       ref,
-      { migratedFromV1At: Date.now(), updatedAt: Date.now() },
+      { migratedFromV1At: migratedAt, updatedAt: migratedAt },
       { merge: true }
     );
+    cacheEncryptionMetadata(userId, {
+      ...metadata,
+      migratedFromV1At: migratedAt,
+      updatedAt: migratedAt,
+    });
   } catch (err) {
     console.warn('Legacy v1 migration notice:', err);
   }
@@ -206,13 +339,13 @@ export async function setupUserPassphrase(
 }
 
 /**
- * Unlocks an authenticated user's journal session by deriving the key from their passphrase
- * and stored random 128-bit salt, verifying it against the stored verifier ciphertext.
+ * Unlocks an authenticated user's journal session (supports both v2 and v3 vaults, online or offline
+ * via cached metadata) by deriving the key from their passphrase and verifying against the verifier.
  */
 export async function unlockUserPassphrase(
   userId: string,
   passphrase: string
-): Promise<{ migratedCount: number }> {
+): Promise<{ migratedCount: number; offline?: boolean; version?: 2 | 3 }> {
   if (!userId || userId.startsWith('guest_')) {
     throw new Error('Authenticated user is required to unlock encryption');
   }
@@ -223,48 +356,66 @@ export async function unlockUserPassphrase(
     throw new Error('Passphrase is required');
   }
 
-  const metadata = await getUserEncryptionMetadata(userId);
+  const { metadata, source } = await getUserEncryptionMetadataWithSource(userId);
   if (!metadata) {
     throw new Error('ENCRYPTION_NOT_CONFIGURED: No encryption metadata found for this account.');
   }
 
   const salt = base64ToUint8Array(metadata.salt);
   const iterations = metadata.iterations || PBKDF2_ITERATIONS;
-  const key = await deriveKeyFromPassphrase(passphrase, salt, iterations);
+  const derivedKey = await deriveKeyFromPassphrase(passphrase, salt, iterations);
 
-  const valid = await verifyKeyWithVerifier(key, metadata.verifier);
+  let activeKey: CryptoKey;
+  if (metadata.version === 3 && metadata.wrappedDek) {
+    try {
+      activeKey = await unwrapDataKey(metadata.wrappedDek, derivedKey);
+    } catch {
+      throw new Error('INVALID_PASSPHRASE: Incorrect passphrase. Please try again.');
+    }
+  } else {
+    activeKey = derivedKey;
+  }
+
+  const valid = await verifyKeyWithVerifier(activeKey, metadata.verifier);
   if (!valid) {
     throw new Error('INVALID_PASSPHRASE: Incorrect passphrase. Please try again.');
   }
 
-  setEncryptionKey(userId, key);
+  setEncryptionKey(userId, activeKey);
 
   let migratedCount = 0;
-  if (!metadata.migratedFromV1At) {
+  if (source === 'remote' && !metadata.migratedFromV1At) {
     try {
-      const migration = await migrateUserV1EntriesToV2(userId, key);
+      const migration = await migrateUserV1EntriesToV2(userId, activeKey);
       migratedCount = migration.migratedCount;
+      const migratedAt = Date.now();
       const ref = doc(db, 'users', userId, 'settings', 'encryption');
       await setDoc(
         ref,
-        { migratedFromV1At: Date.now(), updatedAt: Date.now() },
+        { migratedFromV1At: migratedAt, updatedAt: migratedAt },
         { merge: true }
       );
+      cacheEncryptionMetadata(userId, {
+        ...metadata,
+        migratedFromV1At: migratedAt,
+        updatedAt: migratedAt,
+      });
     } catch (err) {
       console.warn('Legacy v1 migration notice:', err);
     }
   }
 
-  return { migratedCount };
+  return { migratedCount, offline: source === 'cache', version: metadata.version };
 }
 
 /**
  * Recovers and unlocks an authenticated user's session using their one-time recovery key.
+ * Supports both v3 (recoveryWrappedDek) and legacy v2 (recoveryPayload) vaults.
  */
 export async function recoverWithRecoveryKey(
   userId: string,
   recoveryKeyInput: string
-): Promise<{ migratedCount: number }> {
+): Promise<{ migratedCount: number; version?: 2 | 3 }> {
   if (!userId || userId.startsWith('guest_')) {
     throw new Error('Authenticated user is required for recovery');
   }
@@ -272,8 +423,11 @@ export async function recoverWithRecoveryKey(
     throw new Error('Web Crypto API is not available in this browser');
   }
 
-  const metadata = await getUserEncryptionMetadata(userId);
-  if (!metadata || !metadata.recoverySalt || !metadata.recoveryPayload) {
+  const { metadata, source } = await getUserEncryptionMetadataWithSource(userId);
+  const hasV3Recovery = Boolean(metadata?.version === 3 && metadata.recoverySalt && metadata.recoveryWrappedDek);
+  const hasV2Recovery = Boolean(metadata?.version === 2 && metadata.recoverySalt && metadata.recoveryPayload);
+
+  if (!metadata || (!hasV3Recovery && !hasV2Recovery)) {
     throw new Error('RECOVERY_UNAVAILABLE: Recovery key metadata is not configured for this account.');
   }
 
@@ -282,47 +436,437 @@ export async function recoverWithRecoveryKey(
     throw new Error('Recovery key is required');
   }
 
-  const recoverySalt = base64ToUint8Array(metadata.recoverySalt);
+  const recoverySalt = base64ToUint8Array(metadata.recoverySalt!);
   const iterations = metadata.iterations || PBKDF2_ITERATIONS;
   const recoveryWrappingKey = await deriveKeyFromPassphrase(normalized, recoverySalt, iterations);
 
-  let recoveredPassphrase: string;
-  try {
-    recoveredPassphrase = await decryptText(
-      metadata.recoveryPayload.ciphertext,
-      metadata.recoveryPayload.iv,
-      recoveryWrappingKey
-    );
-  } catch {
-    throw new Error('INVALID_RECOVERY_KEY: Invalid recovery key. Please check and try again.');
+  let activeKey: CryptoKey;
+  if (metadata.version === 3 && metadata.recoveryWrappedDek) {
+    try {
+      activeKey = await unwrapDataKey(metadata.recoveryWrappedDek, recoveryWrappingKey);
+    } catch {
+      throw new Error('INVALID_RECOVERY_KEY: Invalid recovery key. Please check and try again.');
+    }
+  } else {
+    let recoveredPassphrase: string;
+    try {
+      recoveredPassphrase = await decryptText(
+        metadata.recoveryPayload!.ciphertext,
+        metadata.recoveryPayload!.iv,
+        recoveryWrappingKey
+      );
+    } catch {
+      throw new Error('INVALID_RECOVERY_KEY: Invalid recovery key. Please check and try again.');
+    }
+    const salt = base64ToUint8Array(metadata.salt);
+    activeKey = await deriveKeyFromPassphrase(recoveredPassphrase, salt, iterations);
   }
 
-  const salt = base64ToUint8Array(metadata.salt);
-  const key = await deriveKeyFromPassphrase(recoveredPassphrase, salt, iterations);
-  const valid = await verifyKeyWithVerifier(key, metadata.verifier);
+  const valid = await verifyKeyWithVerifier(activeKey, metadata.verifier);
   if (!valid) {
     throw new Error('INVALID_RECOVERY_KEY: Recovery key verification failed.');
   }
 
-  setEncryptionKey(userId, key);
+  setEncryptionKey(userId, activeKey);
 
   let migratedCount = 0;
-  if (!metadata.migratedFromV1At) {
+  if (source === 'remote' && !metadata.migratedFromV1At) {
     try {
-      const migration = await migrateUserV1EntriesToV2(userId, key);
+      const migration = await migrateUserV1EntriesToV2(userId, activeKey);
       migratedCount = migration.migratedCount;
+      const migratedAt = Date.now();
       const ref = doc(db, 'users', userId, 'settings', 'encryption');
       await setDoc(
         ref,
-        { migratedFromV1At: Date.now(), updatedAt: Date.now() },
+        { migratedFromV1At: migratedAt, updatedAt: migratedAt },
         { merge: true }
       );
+      cacheEncryptionMetadata(userId, {
+        ...metadata,
+        migratedFromV1At: migratedAt,
+        updatedAt: migratedAt,
+      });
     } catch (err) {
       console.warn('Legacy v1 migration notice:', err);
     }
   }
 
-  return { migratedCount };
+  return { migratedCount, version: metadata.version };
+}
+
+/**
+ * Fetches live Firestore encryption metadata (requiring online connectivity) for vault security updates.
+ */
+async function fetchRemoteEncryptionMetadataForMutation(
+  userId: string
+): Promise<UserEncryptionMetadata> {
+  assertOnlineForVaultMutation();
+  const ref = doc(db, 'users', userId, 'settings', 'encryption');
+  const snap = await getDoc(ref);
+  if (!snap.exists()) {
+    throw new Error('ENCRYPTION_NOT_CONFIGURED: No encryption metadata found for this account.');
+  }
+  const data = snap.data();
+  if (!isValidEncryptionMetadata(data)) {
+    throw new Error('ENCRYPTION_NOT_CONFIGURED: Invalid encryption metadata for this account.');
+  }
+  return data;
+}
+
+/**
+ * Resets a user's passphrase after verifying their recovery key and rotates the recovery key.
+ * - On v3 vaults: re-wraps the existing random DEK in one atomic metadata write (0 entry rewrites).
+ * - On v2 vaults: transparently upgrades the vault to v3 by re-encrypting entries under a new random DEK.
+ */
+export async function resetPassphraseWithRecoveryKey(
+  userId: string,
+  recoveryKeyInput: string,
+  newPassphrase: string
+): Promise<{ recoveryKey: string; upgradedFromV2: boolean }> {
+  if (!userId || userId.startsWith('guest_')) {
+    throw new Error('Authenticated user is required to reset passphrase');
+  }
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not available in this browser');
+  }
+  if (!newPassphrase || newPassphrase.length < 8) {
+    throw new Error('Passphrase must be at least 8 characters long');
+  }
+
+  const normalized = normalizeRecoveryKey(recoveryKeyInput);
+  if (!normalized) {
+    throw new Error('Recovery key is required');
+  }
+
+  const metadata = await fetchRemoteEncryptionMetadataForMutation(userId);
+  const iterations = metadata.iterations || PBKDF2_ITERATIONS;
+  const ref = doc(db, 'users', userId, 'settings', 'encryption');
+
+  if (metadata.version === 3 && metadata.recoverySalt && metadata.recoveryWrappedDek) {
+    const oldRecoverySalt = base64ToUint8Array(metadata.recoverySalt);
+    const oldRecoveryKek = await deriveKeyFromPassphrase(normalized, oldRecoverySalt, iterations);
+
+    let rawDekBytes: Uint8Array;
+    try {
+      rawDekBytes = await unwrapDataKeyRaw(metadata.recoveryWrappedDek, oldRecoveryKek);
+    } catch {
+      throw new Error('INVALID_RECOVERY_KEY: Invalid recovery key. Please check and try again.');
+    }
+
+    const newSalt = generateRandomBytes(SALT_BYTE_LENGTH);
+    const newRecoveryKey = generateRecoveryKey();
+    const newRecoverySalt = generateRandomBytes(SALT_BYTE_LENGTH);
+
+    let dek: CryptoKey;
+    let wrappedDek: EncryptedPayload;
+    let recoveryWrappedDek: EncryptedPayload;
+
+    try {
+      dek = await importDataKey(rawDekBytes);
+      const valid = await verifyKeyWithVerifier(dek, metadata.verifier);
+      if (!valid) {
+        throw new Error('INVALID_RECOVERY_KEY: Recovery key verification failed.');
+      }
+
+      const [newPassphraseKek, newRecoveryKek] = await Promise.all([
+        deriveKeyFromPassphrase(newPassphrase, newSalt, PBKDF2_ITERATIONS),
+        deriveKeyFromPassphrase(
+          normalizeRecoveryKey(newRecoveryKey),
+          newRecoverySalt,
+          PBKDF2_ITERATIONS
+        ),
+      ]);
+
+      [wrappedDek, recoveryWrappedDek] = await Promise.all([
+        wrapDataKey(rawDekBytes, newPassphraseKek),
+        wrapDataKey(rawDekBytes, newRecoveryKek),
+      ]);
+    } finally {
+      rawDekBytes.fill(0);
+    }
+
+    const now = Date.now();
+    const nextMetadata: UserEncryptionMetadata = {
+      ...metadata,
+      version: 3,
+      kdf: 'PBKDF2-SHA256',
+      iterations: PBKDF2_ITERATIONS,
+      salt: bufferToBase64(newSalt),
+      wrappedDek,
+      recoverySalt: bufferToBase64(newRecoverySalt),
+      recoveryWrappedDek,
+      updatedAt: now,
+    };
+
+    await setDoc(ref, sanitizePayload(nextMetadata), { merge: true });
+    cacheEncryptionMetadata(userId, nextMetadata);
+    setEncryptionKey(userId, dek);
+
+    return { recoveryKey: newRecoveryKey, upgradedFromV2: false };
+  }
+
+  // Transparent v2 -> v3 upgrade during recovery reset
+  if (metadata.version === 2 && metadata.recoverySalt && metadata.recoveryPayload) {
+    const oldRecoverySalt = base64ToUint8Array(metadata.recoverySalt);
+    const oldRecoveryKek = await deriveKeyFromPassphrase(normalized, oldRecoverySalt, iterations);
+    let oldPassphrase: string;
+    try {
+      oldPassphrase = await decryptText(
+        metadata.recoveryPayload.ciphertext,
+        metadata.recoveryPayload.iv,
+        oldRecoveryKek
+      );
+    } catch {
+      throw new Error('INVALID_RECOVERY_KEY: Invalid recovery key. Please check and try again.');
+    }
+
+    const oldSalt = base64ToUint8Array(metadata.salt);
+    const oldV2Key = await deriveKeyFromPassphrase(oldPassphrase, oldSalt, iterations);
+    const valid = await verifyKeyWithVerifier(oldV2Key, metadata.verifier);
+    if (!valid) {
+      throw new Error('INVALID_RECOVERY_KEY: Recovery key verification failed.');
+    }
+
+    const upgraded = await upgradeV2VaultToV3(userId, oldV2Key, newPassphrase, metadata);
+    return { recoveryKey: upgraded.recoveryKey, upgradedFromV2: true };
+  }
+
+  throw new Error('RECOVERY_UNAVAILABLE: Recovery key metadata is not configured for this account.');
+}
+
+/**
+ * Changes the passphrase for an authenticated user after verifying their current passphrase.
+ * - On v3 vaults: re-wraps the existing random DEK under the new passphrase in one atomic metadata write.
+ * - On v2 vaults: transparently upgrades the vault to v3 and returns a freshly rotated recovery key.
+ */
+export async function changeUserPassphrase(
+  userId: string,
+  currentPassphrase: string,
+  newPassphrase: string
+): Promise<{ upgradedFromV2: boolean; recoveryKey?: string }> {
+  if (!userId || userId.startsWith('guest_')) {
+    throw new Error('Authenticated user is required to change passphrase');
+  }
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not available in this browser');
+  }
+  if (!currentPassphrase) {
+    throw new Error('Current passphrase is required');
+  }
+  if (!newPassphrase || newPassphrase.length < 8) {
+    throw new Error('New passphrase must be at least 8 characters long');
+  }
+
+  const metadata = await fetchRemoteEncryptionMetadataForMutation(userId);
+  const oldSalt = base64ToUint8Array(metadata.salt);
+  const iterations = metadata.iterations || PBKDF2_ITERATIONS;
+  const currentKey = await deriveKeyFromPassphrase(currentPassphrase, oldSalt, iterations);
+  const ref = doc(db, 'users', userId, 'settings', 'encryption');
+
+  if (metadata.version === 3 && metadata.wrappedDek) {
+    let rawDekBytes: Uint8Array;
+    try {
+      rawDekBytes = await unwrapDataKeyRaw(metadata.wrappedDek, currentKey);
+    } catch {
+      throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+    }
+
+    const newSalt = generateRandomBytes(SALT_BYTE_LENGTH);
+    let dek: CryptoKey;
+    let newWrappedDek: EncryptedPayload;
+
+    try {
+      dek = await importDataKey(rawDekBytes);
+      const valid = await verifyKeyWithVerifier(dek, metadata.verifier);
+      if (!valid) {
+        throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+      }
+
+      const newPassphraseKek = await deriveKeyFromPassphrase(
+        newPassphrase,
+        newSalt,
+        PBKDF2_ITERATIONS
+      );
+      newWrappedDek = await wrapDataKey(rawDekBytes, newPassphraseKek);
+    } finally {
+      rawDekBytes.fill(0);
+    }
+
+    const now = Date.now();
+    const nextMetadata: UserEncryptionMetadata = {
+      ...metadata,
+      version: 3,
+      kdf: 'PBKDF2-SHA256',
+      iterations: PBKDF2_ITERATIONS,
+      salt: bufferToBase64(newSalt),
+      wrappedDek: newWrappedDek,
+      updatedAt: now,
+    };
+
+    await setDoc(ref, sanitizePayload(nextMetadata), { merge: true });
+    cacheEncryptionMetadata(userId, nextMetadata);
+    setEncryptionKey(userId, dek);
+
+    return { upgradedFromV2: false };
+  }
+
+  // Legacy v2 vault: verify current passphrase and transparently upgrade to v3
+  const valid = await verifyKeyWithVerifier(currentKey, metadata.verifier);
+  if (!valid) {
+    throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+  }
+
+  const upgraded = await upgradeV2VaultToV3(userId, currentKey, newPassphrase, metadata);
+  return { upgradedFromV2: true, recoveryKey: upgraded.recoveryKey };
+}
+
+/**
+ * Rotates the recovery key for an authenticated user after verifying their current passphrase.
+ * - On v3 vaults: re-wraps the existing random DEK under a fresh recovery key in one atomic metadata write.
+ * - On v2 vaults: transparently upgrades the vault to v3 under the current passphrase + new recovery key.
+ */
+export async function rotateUserRecoveryKey(
+  userId: string,
+  currentPassphrase: string
+): Promise<{ recoveryKey: string; upgradedFromV2: boolean }> {
+  if (!userId || userId.startsWith('guest_')) {
+    throw new Error('Authenticated user is required to rotate recovery key');
+  }
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not available in this browser');
+  }
+  if (!currentPassphrase) {
+    throw new Error('Current passphrase is required');
+  }
+
+  const metadata = await fetchRemoteEncryptionMetadataForMutation(userId);
+  const oldSalt = base64ToUint8Array(metadata.salt);
+  const iterations = metadata.iterations || PBKDF2_ITERATIONS;
+  const currentKey = await deriveKeyFromPassphrase(currentPassphrase, oldSalt, iterations);
+  const ref = doc(db, 'users', userId, 'settings', 'encryption');
+
+  if (metadata.version === 3 && metadata.wrappedDek) {
+    let rawDekBytes: Uint8Array;
+    try {
+      rawDekBytes = await unwrapDataKeyRaw(metadata.wrappedDek, currentKey);
+    } catch {
+      throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+    }
+
+    const newRecoveryKey = generateRecoveryKey();
+    const newRecoverySalt = generateRandomBytes(SALT_BYTE_LENGTH);
+    let dek: CryptoKey;
+    let newRecoveryWrappedDek: EncryptedPayload;
+
+    try {
+      dek = await importDataKey(rawDekBytes);
+      const valid = await verifyKeyWithVerifier(dek, metadata.verifier);
+      if (!valid) {
+        throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+      }
+
+      const newRecoveryKek = await deriveKeyFromPassphrase(
+        normalizeRecoveryKey(newRecoveryKey),
+        newRecoverySalt,
+        PBKDF2_ITERATIONS
+      );
+      newRecoveryWrappedDek = await wrapDataKey(rawDekBytes, newRecoveryKek);
+    } finally {
+      rawDekBytes.fill(0);
+    }
+
+    const now = Date.now();
+    const nextMetadata: UserEncryptionMetadata = {
+      ...metadata,
+      version: 3,
+      recoverySalt: bufferToBase64(newRecoverySalt),
+      recoveryWrappedDek: newRecoveryWrappedDek,
+      updatedAt: now,
+    };
+
+    await setDoc(ref, sanitizePayload(nextMetadata), { merge: true });
+    cacheEncryptionMetadata(userId, nextMetadata);
+    setEncryptionKey(userId, dek);
+
+    return { recoveryKey: newRecoveryKey, upgradedFromV2: false };
+  }
+
+  // Legacy v2 vault: verify current passphrase and transparently upgrade to v3
+  const valid = await verifyKeyWithVerifier(currentKey, metadata.verifier);
+  if (!valid) {
+    throw new Error('INVALID_PASSPHRASE: Current passphrase is incorrect.');
+  }
+
+  const upgraded = await upgradeV2VaultToV3(userId, currentKey, currentPassphrase, metadata);
+  return { recoveryKey: upgraded.recoveryKey, upgradedFromV2: true };
+}
+
+/**
+ * Transparently upgrades a version 2 vault to version 3 envelope encryption:
+ * generates a random 256-bit DEK, re-encrypts all Firestore entries in batched parallel writes,
+ * clears stale v2-key local mirror entries, and atomically writes v3 metadata.
+ */
+async function upgradeV2VaultToV3(
+  userId: string,
+  oldV2Key: CryptoKey,
+  nextPassphrase: string,
+  previousMetadata: UserEncryptionMetadata
+): Promise<{ recoveryKey: string }> {
+  const newSalt = generateRandomBytes(SALT_BYTE_LENGTH);
+  const newRecoveryKey = generateRecoveryKey();
+  const newRecoverySalt = generateRandomBytes(SALT_BYTE_LENGTH);
+  const rawDekBytes = generateRawDataKey();
+
+  let newDek: CryptoKey;
+  let verifier: EncryptedPayload;
+  let wrappedDek: EncryptedPayload;
+  let recoveryWrappedDek: EncryptedPayload;
+
+  try {
+    const [passphraseKek, recoveryKek] = await Promise.all([
+      deriveKeyFromPassphrase(nextPassphrase, newSalt, PBKDF2_ITERATIONS),
+      deriveKeyFromPassphrase(
+        normalizeRecoveryKey(newRecoveryKey),
+        newRecoverySalt,
+        PBKDF2_ITERATIONS
+      ),
+    ]);
+
+    newDek = await importDataKey(rawDekBytes);
+    [verifier, wrappedDek, recoveryWrappedDek] = await Promise.all([
+      createKeyVerifier(newDek),
+      wrapDataKey(rawDekBytes, passphraseKek),
+      wrapDataKey(rawDekBytes, recoveryKek),
+    ]);
+  } finally {
+    rawDekBytes.fill(0);
+  }
+
+  await reencryptUserEntriesToNewKey(userId, oldV2Key, newDek);
+
+  const now = Date.now();
+  const nextMetadata: UserEncryptionMetadata = {
+    version: 3,
+    kdf: 'PBKDF2-SHA256',
+    iterations: PBKDF2_ITERATIONS,
+    salt: bufferToBase64(newSalt),
+    verifier,
+    wrappedDek,
+    recoverySalt: bufferToBase64(newRecoverySalt),
+    recoveryWrappedDek,
+    createdAt: previousMetadata.createdAt || now,
+    updatedAt: now,
+    migratedFromV1At: previousMetadata.migratedFromV1At ?? now,
+    upgradedToV3At: now,
+  };
+
+  const ref = doc(db, 'users', userId, 'settings', 'encryption');
+  await setDoc(ref, sanitizePayload(nextMetadata));
+  clearAuthenticatedLocalMirror(userId);
+  cacheEncryptionMetadata(userId, nextMetadata);
+  setEncryptionKey(userId, newDek);
+
+  return { recoveryKey: newRecoveryKey };
 }
 
 /**
@@ -465,6 +1009,12 @@ export async function decryptEntryDocument(
 }
 
 export const GUEST_ID_STORAGE_KEY = 'reflect_guest_id';
+export const MAX_LOCAL_MIRROR_ENTRIES = 30;
+
+interface LocalMirrorIndexRecord {
+  id: string;
+  updatedAt: number;
+}
 
 function getLocalEntries(userId: string): Record<string, unknown>[] {
   if (typeof window === 'undefined') return [];
@@ -485,6 +1035,283 @@ function saveLocalEntries(userId: string, entries: Record<string, unknown>[]): v
   } catch {
     // ignore
   }
+}
+
+function getAuthenticatedMirrorIndexKey(userId: string): string {
+  return `reflect_entries_index_${userId}`;
+}
+
+function getAuthenticatedMirrorEntryKey(userId: string, entryId: string): string {
+  return `reflect_entry_${userId}_${entryId}`;
+}
+
+function isQuotaExceededError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') return false;
+  const candidate = err as { name?: string; code?: number; message?: string };
+  return (
+    candidate.name === 'QuotaExceededError' ||
+    candidate.name === 'NS_ERROR_DOM_QUOTA_REACHED' ||
+    candidate.code === 22 ||
+    candidate.code === 1014 ||
+    (typeof candidate.message === 'string' && /quota/i.test(candidate.message))
+  );
+}
+
+function writeAuthenticatedMirrorIndex(userId: string, index: LocalMirrorIndexRecord[]): void {
+  if (typeof window === 'undefined') return;
+  localStorage.setItem(getAuthenticatedMirrorIndexKey(userId), JSON.stringify(index));
+}
+
+function readRawAuthenticatedMirrorIndex(userId: string): LocalMirrorIndexRecord[] {
+  if (typeof window === 'undefined') return [];
+  try {
+    const raw = localStorage.getItem(getAuthenticatedMirrorIndexKey(userId));
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter(
+        (item): item is LocalMirrorIndexRecord =>
+          Boolean(
+            item &&
+              typeof item === 'object' &&
+              typeof (item as LocalMirrorIndexRecord).id === 'string' &&
+              (item as LocalMirrorIndexRecord).id.length > 0
+          )
+      )
+      .map((item) => ({
+        id: item.id,
+        updatedAt: typeof item.updatedAt === 'number' ? item.updatedAt : 0,
+      }))
+      .sort((a, b) => b.updatedAt - a.updatedAt);
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Lazily migrates any legacy monolithic `reflect_entries_${userId}` array into bounded per-entry keys
+ * + `reflect_entries_index_${userId}`, then removes the legacy key so existing offline data is preserved.
+ */
+function migrateLegacyAuthenticatedMirrorIfPresent(userId: string): LocalMirrorIndexRecord[] {
+  const existingIndex = readRawAuthenticatedMirrorIndex(userId);
+  if (typeof window === 'undefined') return existingIndex;
+
+  const legacyKey = `reflect_entries_${userId}`;
+  const rawLegacy = localStorage.getItem(legacyKey);
+  if (!rawLegacy) {
+    return existingIndex;
+  }
+
+  let legacyEntries: Record<string, unknown>[] = [];
+  try {
+    const parsed = JSON.parse(rawLegacy);
+    if (Array.isArray(parsed)) {
+      legacyEntries = parsed.filter(
+        (item): item is Record<string, unknown> =>
+          Boolean(item && typeof item === 'object' && typeof (item as Record<string, unknown>).id === 'string')
+      );
+    }
+  } catch {
+    // Corrupted legacy payload: remove and continue with existing index
+    try {
+      localStorage.removeItem(legacyKey);
+    } catch {
+      // ignore
+    }
+    return existingIndex;
+  }
+
+  const mergedById = new Map<string, { updatedAt: number; payload?: Record<string, unknown> }>();
+  for (const rec of existingIndex) {
+    mergedById.set(rec.id, { updatedAt: rec.updatedAt });
+  }
+  for (const item of legacyEntries) {
+    const id = item.id as string;
+    const updatedAt = typeof item.updatedAt === 'number' ? item.updatedAt : 0;
+    const prev = mergedById.get(id);
+    if (!prev || updatedAt >= prev.updatedAt) {
+      mergedById.set(id, { updatedAt, payload: item });
+    }
+  }
+
+  const sorted = Array.from(mergedById.entries())
+    .map(([id, info]) => ({ id, updatedAt: info.updatedAt, payload: info.payload }))
+    .sort((a, b) => b.updatedAt - a.updatedAt);
+
+  const kept = sorted.slice(0, MAX_LOCAL_MIRROR_ENTRIES);
+  const evicted = sorted.slice(MAX_LOCAL_MIRROR_ENTRIES);
+
+  // Remove legacy monolithic key first to reclaim quota before writing per-entry keys
+  try {
+    localStorage.removeItem(legacyKey);
+  } catch {
+    // ignore
+  }
+
+  for (const ev of evicted) {
+    try {
+      localStorage.removeItem(getAuthenticatedMirrorEntryKey(userId, ev.id));
+    } catch {
+      // ignore
+    }
+  }
+
+  const finalIndex: LocalMirrorIndexRecord[] = [];
+  for (const item of kept) {
+    if (item.payload) {
+      try {
+        localStorage.setItem(
+          getAuthenticatedMirrorEntryKey(userId, item.id),
+          JSON.stringify(item.payload)
+        );
+        finalIndex.push({ id: item.id, updatedAt: item.updatedAt });
+      } catch {
+        // Stop adding older entries if storage quota is tight
+      }
+    } else {
+      finalIndex.push({ id: item.id, updatedAt: item.updatedAt });
+    }
+  }
+
+  try {
+    writeAuthenticatedMirrorIndex(userId, finalIndex);
+  } catch {
+    // ignore
+  }
+
+  return finalIndex;
+}
+
+function readAuthenticatedLocalEntry(
+  userId: string,
+  entryId: string
+): Record<string, unknown> | null {
+  if (typeof window === 'undefined') return null;
+  migrateLegacyAuthenticatedMirrorIfPresent(userId);
+  try {
+    const raw = localStorage.getItem(getAuthenticatedMirrorEntryKey(userId, entryId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+function upsertAuthenticatedLocalEntry(
+  userId: string,
+  entryId: string,
+  payload: Record<string, unknown>,
+  updatedAt: number
+): void {
+  if (typeof window === 'undefined') return;
+
+  const index = migrateLegacyAuthenticatedMirrorIfPresent(userId).filter(
+    (rec) => rec.id !== entryId
+  );
+  index.unshift({ id: entryId, updatedAt });
+  index.sort((a, b) => b.updatedAt - a.updatedAt);
+
+  // Enforce bounded LRU window (MAX_LOCAL_MIRROR_ENTRIES = 30)
+  while (index.length > MAX_LOCAL_MIRROR_ENTRIES) {
+    const oldest = index.pop();
+    if (oldest) {
+      try {
+        localStorage.removeItem(getAuthenticatedMirrorEntryKey(userId, oldest.id));
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  const entryKey = getAuthenticatedMirrorEntryKey(userId, entryId);
+  const serializedEntry = JSON.stringify(payload);
+
+  // Write entry + index with bounded LRU eviction retry on QuotaExceededError
+  const maxEvictionAttempts = index.length + 1;
+  for (let attempt = 0; attempt < maxEvictionAttempts; attempt++) {
+    try {
+      localStorage.setItem(entryKey, serializedEntry);
+      writeAuthenticatedMirrorIndex(userId, index);
+      return;
+    } catch (err) {
+      if (!isQuotaExceededError(err)) {
+        return;
+      }
+      // Evict the oldest cached entry (other than the entry currently being written)
+      const victimIdx = index.length - 1;
+      if (victimIdx <= 0 || index[victimIdx].id === entryId) {
+        return;
+      }
+      const victim = index.pop();
+      if (victim) {
+        try {
+          localStorage.removeItem(getAuthenticatedMirrorEntryKey(userId, victim.id));
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+}
+
+function deleteAuthenticatedLocalEntry(userId: string, entryId: string): void {
+  if (typeof window === 'undefined') return;
+  const index = migrateLegacyAuthenticatedMirrorIfPresent(userId).filter(
+    (rec) => rec.id !== entryId
+  );
+  try {
+    localStorage.removeItem(getAuthenticatedMirrorEntryKey(userId, entryId));
+  } catch {
+    // ignore
+  }
+  try {
+    writeAuthenticatedMirrorIndex(userId, index);
+  } catch {
+    // ignore
+  }
+}
+
+function clearAuthenticatedLocalMirror(userId: string): void {
+  if (typeof window === 'undefined') return;
+  const index = readRawAuthenticatedMirrorIndex(userId);
+  for (const rec of index) {
+    try {
+      localStorage.removeItem(getAuthenticatedMirrorEntryKey(userId, rec.id));
+    } catch {
+      // ignore
+    }
+  }
+  try {
+    localStorage.removeItem(getAuthenticatedMirrorIndexKey(userId));
+    localStorage.removeItem(`reflect_entries_${userId}`);
+  } catch {
+    // ignore
+  }
+}
+
+function getBoundedAuthenticatedLocalEntries(
+  userId: string,
+  maxEntries: number
+): Record<string, unknown>[] {
+  if (typeof window === 'undefined') return [];
+  const index = migrateLegacyAuthenticatedMirrorIfPresent(userId);
+  const bounded = index.slice(0, Math.max(1, maxEntries));
+  const results: Record<string, unknown>[] = [];
+  for (const rec of bounded) {
+    try {
+      const raw = localStorage.getItem(getAuthenticatedMirrorEntryKey(userId, rec.id));
+      if (!raw) continue;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        results.push(parsed as Record<string, unknown>);
+      }
+    } catch {
+      // Skip malformed cached entry
+    }
+  }
+  return results;
 }
 
 /**
@@ -654,7 +1481,7 @@ export function subscribeToUserEntries(
   }
 
   const loadDecryptedLocalFallback = async () => {
-    const rawList = getLocalEntries(userId);
+    const rawList = getBoundedAuthenticatedLocalEntries(userId, pageSize);
     const decrypted = await Promise.all(
       rawList.map((raw) =>
         decryptEntryDocument(
@@ -871,6 +1698,7 @@ export async function saveJournalEntry(
     : entry.mood;
   const encryptedTags = await encryptTags(entry.tags || [], userId);
 
+  const now = Date.now();
   const cleanPayload = sanitizePayload({
     ...entry,
     title: encryptedTitle,
@@ -881,18 +1709,11 @@ export async function saveJournalEntry(
     tags: encryptedTags,
     messages: encryptedMessages,
     userId,
-    updatedAt: Date.now(),
+    updatedAt: now,
   }) as Record<string, unknown>;
 
-  // Always keep local mirror updated with ciphertext
-  const localList = getLocalEntries(userId);
-  const existingIdx = localList.findIndex((item) => item.id === entry.id);
-  if (existingIdx >= 0) {
-    localList[existingIdx] = cleanPayload;
-  } else {
-    localList.unshift(cleanPayload);
-  }
-  saveLocalEntries(userId, localList);
+  // Update bounded per-entry local mirror with ciphertext (O(1) entry write + small LRU index)
+  upsertAuthenticatedLocalEntry(userId, entry.id, cleanPayload, now);
 
   try {
     const entryRef = doc(db, 'users', userId, 'entries', entry.id);
@@ -955,15 +1776,15 @@ export async function updateEntryMessages(
       : undefined;
 
   const now = Date.now();
-  const localList = getLocalEntries(userId);
-  const target = localList.find((item) => item.id === entryId);
-  if (target) {
-    target.messages = encryptedMessages;
-    target.updatedAt = now;
-    if (encryptedSummary !== undefined) {
-      target.summary = encryptedSummary;
-    }
-    saveLocalEntries(userId, localList);
+  const existingLocal = readAuthenticatedLocalEntry(userId, entryId);
+  if (existingLocal) {
+    const updatedLocal: Record<string, unknown> = {
+      ...existingLocal,
+      messages: encryptedMessages,
+      updatedAt: now,
+      ...(encryptedSummary !== undefined ? { summary: encryptedSummary } : {}),
+    };
+    upsertAuthenticatedLocalEntry(userId, entryId, updatedLocal, now);
   }
 
   const updateData: Record<string, unknown> = {
@@ -1001,12 +1822,13 @@ export async function deleteJournalEntry(
     throw new Error('User ID and Entry ID are required for deletion');
   }
 
-  const localList = getLocalEntries(userId).filter((item) => item.id !== entryId);
-  saveLocalEntries(userId, localList);
-
   if (userId.startsWith('guest_')) {
+    const localList = getLocalEntries(userId).filter((item) => item.id !== entryId);
+    saveLocalEntries(userId, localList);
     return;
   }
+
+  deleteAuthenticatedLocalEntry(userId, entryId);
 
   try {
     const entryRef = doc(db, 'users', userId, 'entries', entryId);

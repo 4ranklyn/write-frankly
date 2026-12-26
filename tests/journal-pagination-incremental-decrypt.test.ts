@@ -69,6 +69,7 @@ vi.mock('firebase/firestore', () => ({
   getDocs: (...args: unknown[]) => mockGetDocs(...args),
   updateDoc: vi.fn(async () => {}),
   deleteDoc: vi.fn(async () => {}),
+  writeBatch: vi.fn(() => ({ set: vi.fn(), commit: vi.fn(async () => {}) })),
   orderBy: (field: string, direction?: string) => ({ __constraint: 'orderBy', field, direction }),
   limit: (count: number) => ({ __constraint: 'limit', count }),
   startAfter: (cursor: unknown) => ({ __constraint: 'startAfter', cursor }),
