@@ -1,56 +1,84 @@
 'use client';
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useSyncExternalStore } from 'react';
 import { WifiOff } from 'lucide-react';
 
+function subscribeToOnlineStatus(callback: () => void) {
+  window.addEventListener('online', callback);
+  window.addEventListener('offline', callback);
+  return () => {
+    window.removeEventListener('online', callback);
+    window.removeEventListener('offline', callback);
+  };
+}
+
+function getOnlineSnapshot() {
+  return typeof navigator !== 'undefined' && 'onLine' in navigator
+    ? navigator.onLine
+    : true;
+}
+
+function getServerOnlineSnapshot() {
+  return true;
+}
+
+export function registerServiceWorker() {
+  if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
+    return;
+  }
+
+  navigator.serviceWorker
+    .register('/sw.js', { scope: '/' })
+    .then((registration) => {
+      // Check for service worker updates periodically
+      registration.onupdatefound = () => {
+        const installingWorker = registration.installing;
+        if (installingWorker) {
+          installingWorker.onstatechange = () => {
+            if (
+              installingWorker.state === 'installed' &&
+              navigator.serviceWorker.controller
+            ) {
+              console.log('[PWA] New content available; please refresh.');
+            }
+          };
+        }
+      };
+    })
+    .catch((error) => {
+      console.warn('[PWA] ServiceWorker registration failed:', error);
+    });
+}
+
+export function setupServiceWorkerRegistration(): () => void {
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) {
+    return () => {};
+  }
+
+  if (typeof document !== 'undefined' && document.readyState === 'complete') {
+    registerServiceWorker();
+    return () => {};
+  }
+
+  const handleLoad = () => {
+    registerServiceWorker();
+  };
+
+  window.addEventListener('load', handleLoad);
+  return () => {
+    window.removeEventListener('load', handleLoad);
+  };
+}
+
 export function PWAProvider({ children }: { children: React.ReactNode }) {
-  const [isOnline, setIsOnline] = useState(() => {
-    if (typeof window !== 'undefined' && 'onLine' in navigator) {
-      return navigator.onLine;
-    }
-    return true;
-  });
+  const isOnline = useSyncExternalStore(
+    subscribeToOnlineStatus,
+    getOnlineSnapshot,
+    getServerOnlineSnapshot
+  );
 
   useEffect(() => {
-    if (typeof window === 'undefined') return;
-
-    const handleOnline = () => setIsOnline(true);
-    const handleOffline = () => setIsOnline(false);
-
-    window.addEventListener('online', handleOnline);
-    window.addEventListener('offline', handleOffline);
-
-    // Register Service Worker
-    if ('serviceWorker' in navigator) {
-      window.addEventListener('load', () => {
-        navigator.serviceWorker
-          .register('/sw.js', { scope: '/' })
-          .then((registration) => {
-            // Check for service worker updates periodically
-            registration.onupdatefound = () => {
-              const installingWorker = registration.installing;
-              if (installingWorker) {
-                installingWorker.onstatechange = () => {
-                  if (
-                    installingWorker.state === 'installed' &&
-                    navigator.serviceWorker.controller
-                  ) {
-                    console.log('[PWA] New content available; please refresh.');
-                  }
-                };
-              }
-            };
-          })
-          .catch((error) => {
-            console.warn('[PWA] ServiceWorker registration failed:', error);
-          });
-      });
-    }
-
-    return () => {
-      window.removeEventListener('online', handleOnline);
-      window.removeEventListener('offline', handleOffline);
-    };
+    return setupServiceWorkerRegistration();
   }, []);
 
   return (

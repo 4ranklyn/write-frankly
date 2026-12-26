@@ -1,7 +1,13 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
-import { AIPersonality, UserPreferences, normalizePersonality } from '@/types/journal';
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  AIPersonality,
+  PERSONALITY_OPTIONS,
+  type PersonalityMeta,
+  UserPreferences,
+  normalizePersonality,
+} from '@/types/journal';
 import {
   X,
   CheckCircle2,
@@ -19,44 +25,7 @@ import {
 import { RadioCardGroup } from '@/components/ui/RadioCardGroup';
 import { FormField } from '@/components/ui/FormField';
 
-export interface PersonalityMeta {
-  id: AIPersonality;
-  alias?: string;
-  label: string;
-  tagline: string;
-  description: string;
-  badge: string;
-}
-
-export const PERSONALITY_OPTIONS: PersonalityMeta[] = [
-  {
-    id: 'warm_confidant',
-    alias: 'warm-confidant',
-    label: 'Warm Confidant',
-    tagline: 'Empathetic & Grounding',
-    description:
-      'Offers supportive validation while gently helping you unpack heavy emotions.',
-    badge: 'Default',
-  },
-  {
-    id: 'pragmatic_coach',
-    alias: 'objective-challenger',
-    label: 'Objective Challenger',
-    tagline: 'Direct & Razor-Sharp',
-    description:
-      'Pokes at the edges of your assumptions and cuts through rationalizations.',
-    badge: 'Direct',
-  },
-  {
-    id: 'socratic_inquirer',
-    alias: 'socratic-inquirer',
-    label: 'Socratic Inquirer',
-    tagline: 'Reflective & Probing',
-    description:
-      'Guides you through targeted questions to let you arrive at your own clarity.',
-    badge: 'Probing',
-  },
-];
+export { PERSONALITY_OPTIONS, type PersonalityMeta };
 
 const SUGGESTED_DIRECTIVES = [
   'Keep responses under 3 sentences',
@@ -65,6 +34,32 @@ const SUGGESTED_DIRECTIVES = [
   'Be gentle, today has been overwhelming',
   'Highlight recurring patterns in my habits',
 ];
+
+export async function flushCustomToneOnDismiss({
+  currentPreferences,
+  selectedPersonality,
+  customTone,
+  lastSavedDirective,
+  onSave,
+}: {
+  currentPreferences: UserPreferences;
+  selectedPersonality: AIPersonality;
+  customTone: string;
+  lastSavedDirective: string;
+  onSave: (preferences: UserPreferences) => Promise<void> | void;
+}): Promise<{ saved: boolean; trimmedDirective: string }> {
+  const trimmedDirective = customTone.trim();
+  if (trimmedDirective === lastSavedDirective) {
+    return { saved: false, trimmedDirective };
+  }
+  const updated: UserPreferences = {
+    ...currentPreferences,
+    personality: selectedPersonality,
+    customToneDirective: trimmedDirective,
+  };
+  await onSave(updated);
+  return { saved: true, trimmedDirective };
+}
 
 interface PersonalitySettingsProps {
   isOpen: boolean;
@@ -88,67 +83,143 @@ export function PersonalitySettings({
   const [showCustomPrompt, setShowCustomPrompt] = useState<boolean>(
     Boolean(currentPreferences.customToneDirective)
   );
+  const [savedFeedback, setSavedFeedback] = useState<boolean>(false);
+
+  const selectedPersonalityRef = useRef<AIPersonality>(selectedPersonality);
+  const customToneRef = useRef<string>(customTone);
+  const lastSavedDirectiveRef = useRef<string>(
+    (currentPreferences.customToneDirective || '').trim()
+  );
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showSavedConfirmation = () => {
+    setSavedFeedback(true);
+    if (savedTimerRef.current) {
+      clearTimeout(savedTimerRef.current);
+    }
+    savedTimerRef.current = setTimeout(() => {
+      setSavedFeedback(false);
+    }, 1800);
+  };
+
+  useEffect(() => {
+    return () => {
+      if (savedTimerRef.current) {
+        clearTimeout(savedTimerRef.current);
+      }
+    };
+  }, []);
 
   // Sync state if currentPreferences change externally
   useEffect(() => {
+    const normalized = normalizePersonality(currentPreferences.personality);
+    const nextDirective = currentPreferences.customToneDirective || '';
+    selectedPersonalityRef.current = normalized;
+    customToneRef.current = nextDirective;
+    lastSavedDirectiveRef.current = nextDirective.trim();
     // eslint-disable-next-line react-hooks/set-state-in-effect
-    setSelectedPersonality(normalizePersonality(currentPreferences.personality));
-    setCustomTone(currentPreferences.customToneDirective || '');
+    setSelectedPersonality(normalized);
+    setCustomTone(nextDirective);
   }, [currentPreferences]);
 
   // Immediate Direct Application on option selection without dismissing the modal
   // so keyboard users can explore personas via ArrowUp/ArrowDown and close via Done or Escape.
   const handleSelectPersonality = async (personalityId: AIPersonality) => {
+    selectedPersonalityRef.current = personalityId;
     setSelectedPersonality(personalityId);
+    const trimmedDirective = customToneRef.current.trim();
     const updated: UserPreferences = {
       ...currentPreferences,
       personality: personalityId,
-      customToneDirective: customTone.trim(),
+      customToneDirective: trimmedDirective,
     };
     try {
       await onSave(updated);
+      lastSavedDirectiveRef.current = trimmedDirective;
+      showSavedConfirmation();
     } catch (err) {
       console.error('Failed to save personality preferences:', err);
     }
   };
 
   const handleCustomToneBlur = async () => {
+    const trimmedDirective = customToneRef.current.trim();
+    if (trimmedDirective === lastSavedDirectiveRef.current) {
+      return;
+    }
+    const previousSaved = lastSavedDirectiveRef.current;
+    lastSavedDirectiveRef.current = trimmedDirective;
     const updated: UserPreferences = {
       ...currentPreferences,
-      personality: selectedPersonality,
-      customToneDirective: customTone.trim(),
+      personality: selectedPersonalityRef.current,
+      customToneDirective: trimmedDirective,
     };
     try {
       await onSave(updated);
+      showSavedConfirmation();
     } catch (err) {
+      lastSavedDirectiveRef.current = previousSaved;
       console.error('Failed to save custom directive:', err);
     }
+  };
+
+  const handleDismiss = async () => {
+    const previousSaved = lastSavedDirectiveRef.current;
+    const trimmedDirective = customToneRef.current.trim();
+    if (trimmedDirective !== previousSaved) {
+      lastSavedDirectiveRef.current = trimmedDirective;
+      try {
+        const result = await flushCustomToneOnDismiss({
+          currentPreferences,
+          selectedPersonality: selectedPersonalityRef.current,
+          customTone: customToneRef.current,
+          lastSavedDirective: previousSaved,
+          onSave,
+        });
+        if (result.saved) {
+          showSavedConfirmation();
+        }
+      } catch (err) {
+        lastSavedDirectiveRef.current = previousSaved;
+        console.error('Failed to flush custom directive on close:', err);
+      }
+    }
+    onClose();
   };
 
   const handleAddDirectivePill = async (pill: string) => {
     if (!customTone.includes(pill)) {
       const newDirective = customTone ? `${customTone.trim()}; ${pill}` : pill;
+      const trimmedDirective = newDirective.trim();
+      customToneRef.current = newDirective;
       setCustomTone(newDirective);
       const updated: UserPreferences = {
         ...currentPreferences,
-        personality: selectedPersonality,
-        customToneDirective: newDirective.trim(),
+        personality: selectedPersonalityRef.current,
+        customToneDirective: trimmedDirective,
       };
       await onSave(updated);
+      lastSavedDirectiveRef.current = trimmedDirective;
+      showSavedConfirmation();
     }
   };
 
   const handleClearDirectives = async () => {
+    customToneRef.current = '';
     setCustomTone('');
     const updated: UserPreferences = {
       ...currentPreferences,
-      personality: selectedPersonality,
+      personality: selectedPersonalityRef.current,
       customToneDirective: '',
     };
     await onSave(updated);
+    lastSavedDirectiveRef.current = '';
+    showSavedConfirmation();
   };
 
   const handleResetToDefault = async () => {
+    selectedPersonalityRef.current = 'warm_confidant';
+    customToneRef.current = '';
     setSelectedPersonality('warm_confidant');
     setCustomTone('');
     setShowCustomPrompt(false);
@@ -158,6 +229,8 @@ export function PersonalitySettings({
       customToneDirective: '',
     };
     await onSave(updated);
+    lastSavedDirectiveRef.current = '';
+    showSavedConfirmation();
   };
 
   const renderIcon = (id: AIPersonality) => {
@@ -178,7 +251,9 @@ export function PersonalitySettings({
     <ModalDialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open) onClose();
+        if (!open) {
+          void handleDismiss();
+        }
       }}
       variant="center"
       overlayId="personality-settings-modal"
@@ -202,35 +277,38 @@ export function PersonalitySettings({
               <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-zinc-200/70 text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">
                 Instant Apply
               </span>
+              {savedFeedback && (
+                <span
+                  role="status"
+                  aria-live="polite"
+                  className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-action-success text-white"
+                >
+                  Saved
+                </span>
+              )}
             </div>
             <ModalDialogDescription asChild>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-0.5">
+              <p className="text-xs text-text-muted dark:text-text-muted-dark mt-0.5">
                 Choose how Frankly questions, reframes, and debriefs your reflections.
               </p>
             </ModalDialogDescription>
           </div>
         </div>
-          <div className="flex items-center space-x-1.5">
-            <button
-              id="done-personality-settings-btn"
-              type="button"
-              onClick={onClose}
-              className="px-3 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 transition-colors cursor-pointer min-h-[36px]"
-            >
-              Done
-            </button>
-            <button
-              id="close-personality-settings-btn"
-              type="button"
-              onClick={onClose}
-              className="p-2 text-zinc-400 hover:text-zinc-900 dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
-              aria-label="Close personality settings"
-              title="Close (Esc)"
-            >
-              <X className="w-4 h-4" />
-            </button>
-          </div>
+        <div className="flex items-center">
+          <button
+            id="close-personality-settings-btn"
+            type="button"
+            onClick={() => {
+              void handleDismiss();
+            }}
+            className="p-2 text-text-muted hover:text-zinc-900 dark:text-text-muted-dark dark:hover:text-zinc-100 hover:bg-zinc-100 dark:hover:bg-zinc-800 rounded-xl transition-colors cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+            aria-label="Close personality settings"
+            title="Close (Esc)"
+          >
+            <X className="w-4 h-4" />
+          </button>
         </div>
+      </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-6 space-y-5">
@@ -249,7 +327,7 @@ export function PersonalitySettings({
             getCardClassName={(_, { isSelected }) =>
               `relative p-4 rounded-xl border transition-all duration-200 ease-out text-left min-h-[44px] ${
                 isSelected
-                  ? 'ring-2 ring-primary bg-primary/5 dark:bg-primary/10 border-primary shadow-xs'
+                  ? 'ring-2 ring-primary bg-primary/5 dark:bg-primary/10 border-primary dark:border-zinc-100 dark:ring-zinc-100 shadow-xs'
                   : 'bg-white hover:bg-zinc-50/60 border-zinc-200/80 dark:bg-zinc-900 dark:border-zinc-800 dark:hover:bg-zinc-850 hover:border-zinc-300'
               }`
             }
@@ -286,7 +364,7 @@ export function PersonalitySettings({
                             {option.badge}
                           </span>
                         </span>
-                        <span className="block text-[11px] font-medium text-zinc-500 dark:text-zinc-400 mt-0.5">
+                        <span className="block text-[11px] font-medium text-text-muted dark:text-text-muted-dark mt-0.5">
                           {option.tagline}
                         </span>
                       </span>
@@ -320,9 +398,9 @@ export function PersonalitySettings({
                 onClick={() => setShowCustomPrompt(!showCustomPrompt)}
                 className="flex items-center space-x-1.5 text-xs font-medium text-zinc-700 dark:text-zinc-300 hover:text-zinc-900 dark:hover:text-zinc-100 cursor-pointer"
               >
-                <Sliders aria-hidden="true" className="w-3.5 h-3.5 text-zinc-500" />
+                <Sliders aria-hidden="true" className="w-3.5 h-3.5 text-text-muted dark:text-text-muted-dark" />
                 <span>Custom Directives for Frankly</span>
-                <span className="text-[10px] text-zinc-400 font-normal">
+                <span className="text-[10px] text-text-muted dark:text-text-muted-dark font-normal">
                   {showCustomPrompt ? '(Click to collapse)' : '(Optional instructions)'}
                 </span>
               </button>
@@ -331,7 +409,7 @@ export function PersonalitySettings({
                 <button
                   type="button"
                   onClick={handleClearDirectives}
-                  className="text-[11px] text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200 flex items-center space-x-1 cursor-pointer"
+                  className="text-[11px] text-text-muted hover:text-zinc-700 dark:text-text-muted-dark dark:hover:text-zinc-200 flex items-center space-x-1 cursor-pointer"
                   title="Clear custom directives"
                 >
                   <RotateCcw className="w-3 h-3" />
@@ -350,16 +428,19 @@ export function PersonalitySettings({
                   <textarea
                     id="custom-tone-directive-input"
                     value={customTone}
-                    onChange={(e) => setCustomTone(e.target.value)}
+                    onChange={(e) => {
+                      customToneRef.current = e.target.value;
+                      setCustomTone(e.target.value);
+                    }}
                     onBlur={handleCustomToneBlur}
                     placeholder="e.g., 'Keep responses under 3 sentences', 'Be extra candid and challenge cognitive bias', 'Use warm conversational tone without bullet points'..."
                     rows={3}
-                    className="w-full text-xs p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 focus:border-zinc-400 dark:focus:border-zinc-500 focus:ring-1 focus:ring-zinc-400 focus:outline-hidden text-zinc-900 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-800/50 resize-none leading-relaxed transition-all"
+                    className="w-full text-xs p-3 rounded-xl border border-zinc-200 dark:border-zinc-700 focus:border-zinc-500 dark:focus:border-zinc-400 text-zinc-900 dark:text-zinc-100 bg-zinc-50/50 dark:bg-zinc-800/50 resize-none leading-relaxed transition-all"
                     maxLength={500}
                   />
                 </FormField>
-                <div className="flex items-center justify-between text-[10px] text-zinc-400">
-                  <span>Automatically saved on focus change</span>
+                <div className="flex items-center justify-between text-[10px] text-text-muted dark:text-text-muted-dark">
+                  <span>Automatically saved on close</span>
                   <span>{customTone.length}/500</span>
                 </div>
 
@@ -387,7 +468,7 @@ export function PersonalitySettings({
             type="button"
             id="reset-personality-btn"
             onClick={handleResetToDefault}
-            className="text-xs text-zinc-500 hover:text-zinc-900 dark:hover:text-zinc-100 flex items-center space-x-1 cursor-pointer transition-colors"
+            className="text-xs text-text-muted hover:text-zinc-900 dark:text-text-muted-dark dark:hover:text-zinc-100 flex items-center space-x-1 cursor-pointer transition-colors"
           >
             <RotateCcw className="w-3.5 h-3.5" />
             <span>Reset to Default</span>
@@ -396,7 +477,9 @@ export function PersonalitySettings({
           <button
             type="button"
             id="save-personality-btn"
-            onClick={onClose}
+            onClick={() => {
+              void handleDismiss();
+            }}
             className="px-4 py-1.5 rounded-xl text-xs font-semibold bg-zinc-900 hover:bg-zinc-800 text-white dark:bg-white dark:text-zinc-900 dark:hover:bg-zinc-100 shadow-xs transition-colors cursor-pointer min-h-[36px]"
           >
             Done
