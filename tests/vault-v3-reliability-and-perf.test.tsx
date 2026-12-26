@@ -290,7 +290,7 @@ describe('Bounded Per-Entry LRU localStorage Mirror, Offline Fallback & UI Acces
           email: 'alex.morgan@gmail.com',
           displayName: 'Alex Morgan',
           photoURL: null,
-          isGuest: false,
+          isAnonymous: false,
         }}
         onUnlocked={() => {}}
         onSignOut={() => {}}

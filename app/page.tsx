@@ -88,6 +88,7 @@ function AppContent() {
         sidebarOpen={sidebarOpen}
         onCloseSidebar={() => setSidebarOpen(false)}
         onToggleSidebar={() => setSidebarOpen((prev) => !prev)}
+        onLockVault={() => setUnlockedUid(null)}
       />
     </div>
   );

@@ -18,6 +18,7 @@ import {
   ModalDialogTitle,
 } from '@/components/ui/ModalDialog';
 import { StatusRegion } from '@/components/ui/StatusRegion';
+import { FOCUS_VISIBLE_RING_CLASSES } from '@/components/ui/focus-styles';
 import {
   changeUserPassphrase,
   clearEncryptionKey,
@@ -31,6 +32,7 @@ export interface VaultSecurityModalProps {
   onOpenChange: (open: boolean) => void;
   userId: string;
   onLockVault?: () => void;
+  onCloseAutoFocus?: React.ComponentPropsWithoutRef<typeof ModalDialog>['onCloseAutoFocus'];
 }
 
 export function VaultSecurityModal({
@@ -38,6 +40,7 @@ export function VaultSecurityModal({
   onOpenChange,
   userId,
   onLockVault,
+  onCloseAutoFocus,
 }: VaultSecurityModalProps) {
   const [activeTab, setActiveTab] = useState<SecurityTab>('passphrase');
   const [currentPassphrase, setCurrentPassphrase] = useState('');
@@ -183,6 +186,7 @@ export function VaultSecurityModal({
       overlayId="vault-security-modal-overlay"
       contentId="vault-security-modal-content"
       contentClassName="max-w-md"
+      onCloseAutoFocus={onCloseAutoFocus}
     >
       <div className="bg-white border border-zinc-200 rounded-2xl shadow-xl overflow-hidden text-zinc-900">
         <StatusRegion id="vault-security-status" message={statusAnnouncement} />
@@ -206,7 +210,7 @@ export function VaultSecurityModal({
             type="button"
             onClick={() => handleOpenChange(false)}
             aria-label="Close vault security"
-            className="p-1.5 rounded-lg text-zinc-400 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer"
+            className={`min-h-6 min-w-6 p-1.5 rounded-lg text-zinc-500 hover:text-zinc-800 hover:bg-zinc-100 transition-colors cursor-pointer flex items-center justify-center ${FOCUS_VISIBLE_RING_CLASSES}`}
           >
             <X className="w-4 h-4" aria-hidden="true" />
           </button>
@@ -467,7 +471,7 @@ export function VaultSecurityModal({
             id="vault-lock-now-btn"
             type="button"
             onClick={handleLockVaultNow}
-            className="inline-flex items-center space-x-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-950 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 transition-colors cursor-pointer"
+            className={`min-h-7 inline-flex items-center space-x-1.5 text-xs font-medium text-zinc-700 hover:text-zinc-950 px-2.5 py-1.5 rounded-lg border border-zinc-200 bg-white hover:bg-zinc-100 transition-colors cursor-pointer ${FOCUS_VISIBLE_RING_CLASSES}`}
           >
             <Lock className="w-3.5 h-3.5" aria-hidden="true" />
             <span>Lock vault now</span>

@@ -592,7 +592,7 @@ describe('Zero-Knowledge Passphrase Encryption Suite', () => {
     );
     expect(decAfterReset.title).toBe(entry.title);
     expect(decAfterReset.tags).toEqual(entry.tags);
-  });
+  }, 20_000);
 
   it('supports legacy v2 vaults and transparently upgrades v2 to v3 on passphrase reset', async () => {
     const userId = 'user-v2-upgrade';

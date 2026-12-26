@@ -42,7 +42,7 @@ import {
   Sparkles, Plus, Trash2, Download, Send, Search,
   AlertCircle, RefreshCw, Copy, Check, Compass,
   LogOut, Sliders, MapPin, BookOpen, ClipboardCheck, CheckCircle2,
-  ArrowLeft, MoreVertical, X, Loader2, UserMinus, Pencil,
+  ArrowLeft, MoreVertical, X, Loader2, UserMinus, Pencil, ShieldCheck,
 } from 'lucide-react';
 import Image from 'next/image';
 import Markdown from 'react-markdown';
@@ -51,6 +51,7 @@ import { useReflectStream } from '@/hooks/useReflectStream';
 import { LocationTag } from '@/components/LocationTag';
 import { CheckInHub } from '@/components/CheckInHub';
 import { PersonalitySettings, PERSONALITY_OPTIONS } from '@/components/PersonalitySettings';
+import { VaultSecurityModal } from '@/components/VaultSecurityModal';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 import { usePreferences } from '@/hooks/usePreferences';
 import { GuestModeBanner } from '@/components/GuestModeBanner';
@@ -220,10 +221,12 @@ export function Dashboard({
   sidebarOpen,
   onCloseSidebar,
   onToggleSidebar,
+  onLockVault,
 }: {
   sidebarOpen: boolean;
   onCloseSidebar: () => void;
   onToggleSidebar?: () => void;
+  onLockVault?: () => void;
 }) {
   const { user, isSigningIn, error: authError, clearError, signInWithGoogle, signOutUser } = useAuth();
   const [guestEntry, setGuestEntry] = useState<JournalEntry | null>(null);
@@ -358,12 +361,15 @@ export function Dashboard({
     },
   });
   const [isPersonalitySettingsOpen, setIsPersonalitySettingsOpen] = useState(false);
+  const [isVaultSecurityOpen, setIsVaultSecurityOpen] = useState(false);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const toneTriggerRef = useRef<HTMLButtonElement>(null);
   const toneMenuRef = useRef<HTMLDivElement>(null);
+  const vaultSecurityTriggerRef = useRef<HTMLButtonElement>(null);
+  const vaultSecurityReturnFocusRef = useRef<'sidebar' | 'mobile-overflow'>('sidebar');
   const pendingSyncEntryRef = useRef<JournalEntry | null>(null);
   const realtimeEntriesRef = useRef<JournalEntry[]>([]);
   const olderEntriesRef = useRef<JournalEntry[]>([]);
@@ -1600,16 +1606,34 @@ export function Dashboard({
               </div>
             </div>
 
-            <button
-              id="sign-out-btn"
-              type="button"
-              onClick={signOutUser}
-              title="Sign Out"
-              aria-label="Sign Out"
-              className={`min-h-6 min-w-6 p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors shrink-0 cursor-pointer ${FOCUS_VISIBLE_RING_CLASSES}`}
-            >
-              <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
-            </button>
+            <div className="flex items-center gap-1 shrink-0">
+              <button
+                ref={vaultSecurityTriggerRef}
+                id="vault-security-btn"
+                type="button"
+                onClick={() => {
+                  vaultSecurityReturnFocusRef.current = 'sidebar';
+                  flushPendingSync();
+                  setIsVaultSecurityOpen(true);
+                }}
+                title="Vault Security"
+                aria-label="Vault Security"
+                aria-haspopup="dialog"
+                className={`min-h-6 min-w-6 p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors shrink-0 cursor-pointer flex items-center justify-center ${FOCUS_VISIBLE_RING_CLASSES}`}
+              >
+                <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5" />
+              </button>
+              <button
+                id="sign-out-btn"
+                type="button"
+                onClick={signOutUser}
+                title="Sign Out"
+                aria-label="Sign Out"
+                className={`min-h-6 min-w-6 p-1.5 rounded-lg text-zinc-600 hover:text-zinc-900 hover:bg-zinc-200/70 transition-colors shrink-0 cursor-pointer ${FOCUS_VISIBLE_RING_CLASSES}`}
+              >
+                <LogOut aria-hidden="true" className="w-3.5 h-3.5" />
+              </button>
+            </div>
           </div>
         ) : (
           <div className="flex items-center justify-between gap-2">
@@ -2536,6 +2560,33 @@ export function Dashboard({
                 </button>
               </div>
 
+              {/* Vault Security (Authenticated Users Only) */}
+              {user && !isGuest && (
+                <div>
+                  <span id="mobile-sheet-vault-label" className="block text-[11px] font-medium text-zinc-600 mb-1">
+                    Vault Security
+                  </span>
+                  <button
+                    type="button"
+                    id="mobile-sheet-vault-security-btn"
+                    aria-labelledby="mobile-sheet-vault-label mobile-sheet-vault-value"
+                    aria-haspopup="dialog"
+                    onClick={() => {
+                      vaultSecurityReturnFocusRef.current = 'mobile-overflow';
+                      setMobileMenuOpen(false);
+                      flushPendingSync();
+                      setIsVaultSecurityOpen(true);
+                    }}
+                    className={`w-full min-h-9 flex items-center justify-between px-3 py-2 rounded-xl border border-zinc-200 bg-zinc-50 hover:bg-zinc-100 text-zinc-800 font-medium transition-colors cursor-pointer ${FOCUS_VISIBLE_RING_CLASSES}`}
+                  >
+                    <div className="flex items-center space-x-2">
+                      <ShieldCheck aria-hidden="true" className="w-3.5 h-3.5 text-zinc-600" />
+                      <span id="mobile-sheet-vault-value">Passphrase, recovery key &amp; lock</span>
+                    </div>
+                  </button>
+                </div>
+              )}
+
               {/* Debrief Button */}
               <button
                 type="button"
@@ -2727,6 +2778,31 @@ export function Dashboard({
           await handleUpdatePreferences(updated);
         }}
       />
+
+      {/* Vault Security Modal (Authenticated Users Only) */}
+      {user && !isGuest && (
+        <VaultSecurityModal
+          open={isVaultSecurityOpen}
+          onOpenChange={setIsVaultSecurityOpen}
+          userId={user.uid}
+          onLockVault={() => {
+            cancelPendingSync();
+            abortReflectStream();
+            setIsVaultSecurityOpen(false);
+            onLockVault?.();
+          }}
+          onCloseAutoFocus={(event) => {
+            const target =
+              vaultSecurityReturnFocusRef.current === 'mobile-overflow'
+                ? document.getElementById('mobile-overflow-menu-btn')
+                : vaultSecurityTriggerRef.current ?? document.getElementById('vault-security-btn');
+            if (target && target.isConnected) {
+              event.preventDefault();
+              target.focus();
+            }
+          }}
+        />
+      )}
 
       {/* Intent-Driven Guest Account Toast Prompt */}
       {isGuest && showGuestAccountPrompt && (
