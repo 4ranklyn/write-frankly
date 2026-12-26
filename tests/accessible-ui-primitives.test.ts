@@ -71,7 +71,7 @@ describe('Shared Accessible UI Primitives & Migrations (WCAG 2.2 SC 2.1.1, 2.4.7
     assert.match(source, /<IconActionButton[\s\S]*id=\{`copy-msg-btn-\$\{msg\.id\}`\}/);
     assert.match(
       source,
-      /aria-label=\{copiedMessageId === msg\.id \? 'Copied message' : 'Copy message'\}/
+      /aria-label=\{(?:copiedMessageId === msg\.id|isCopied) \? 'Copied message' : 'Copy message'\}/
     );
     assert.match(source, /revealOnHoverOrFocus/);
     assert.match(

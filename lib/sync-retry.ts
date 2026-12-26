@@ -3,7 +3,8 @@ import type { JournalEntry, UserPreferences } from '@/types/journal';
 export type FailedSyncTarget =
   | { type: 'save'; entry: JournalEntry }
   | { type: 'delete'; entryId: string }
-  | { type: 'savePreferences'; preferences: UserPreferences };
+  | { type: 'savePreferences'; preferences: UserPreferences }
+  | { type: 'migrateGuest'; guestId: string | null; fallbackEntry: JournalEntry | null };
 
 /**
  * Resolves the target operation for a manual retry click, allowing retries to succeed

@@ -4,7 +4,7 @@ import React, { useEffect, useRef } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { cn } from '@/lib/utils';
 
-export type ModalDialogVariant = 'center' | 'bottom-sheet';
+export type ModalDialogVariant = 'center' | 'bottom-sheet' | 'left-drawer';
 
 export interface ModalDialogProps {
   open: boolean;
@@ -29,12 +29,16 @@ const OVERLAY_VARIANT_CLASSES: Record<ModalDialogVariant, string> = {
     'fixed inset-0 z-50 flex items-center justify-center bg-black/40 backdrop-blur-xs p-4 animate-in fade-in duration-150',
   'bottom-sheet':
     'fixed inset-0 z-50 flex flex-col justify-end bg-black/40 backdrop-blur-xs animate-in fade-in duration-150',
+  'left-drawer':
+    'fixed inset-0 z-50 flex items-stretch justify-start bg-black/30 backdrop-blur-xs animate-in fade-in duration-150',
 };
 
 const CONTENT_VARIANT_CLASSES: Record<ModalDialogVariant, string> = {
   center: 'relative z-10 w-full outline-hidden focus:outline-hidden',
   'bottom-sheet':
     'relative z-10 w-full outline-hidden focus:outline-hidden animate-in slide-in-from-bottom duration-200',
+  'left-drawer':
+    'relative z-10 h-full w-80 max-w-[85vw] outline-hidden focus:outline-hidden animate-in slide-in-from-left duration-200',
 };
 
 export function ModalDialog({
