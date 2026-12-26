@@ -1,13 +1,28 @@
 @import "tailwindcss";
 
-@theme {
-  --color-primary: #18181b;
+@theme inline {
+  --color-primary: var(--primary);
+  --color-text-muted: #52525c;
+  --color-text-muted-dark: #a1a1a1;
+  --color-action-success: #007a55;
+  --color-action-success-hover: #006045;
+  --color-focus-ring: var(--focus-ring-color);
 }
 
 @layer base {
   :root {
     --primary: #18181b;
+    --focus-ring-color: #18181b;
+    --focus-ring-halo: #ffffff;
     --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "SF Pro", "Helvetica Neue", Helvetica, Arial, sans-serif;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --primary: #f4f4f5;
+      --focus-ring-color: #f4f4f5;
+      --focus-ring-halo: #18181b;
+    }
   }
 
   body {
@@ -19,6 +34,19 @@
     padding-bottom: env(safe-area-inset-bottom, 0px);
     padding-left: env(safe-area-inset-left, 0px);
     padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+    outline: 2px solid var(--focus-ring-color);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px var(--focus-ring-halo);
+  }
+
+  @media (forced-colors: active) {
+    :where(a, button, input, textarea, select, summary, [tabindex]):focus-visible {
+      outline: 2px solid Highlight;
+      outline-offset: 2px;
+    }
   }
 }
 

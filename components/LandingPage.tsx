@@ -3,11 +3,11 @@
 import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
-import { Sparkles, ShieldCheck, Database, MessageSquareText, Lock, HelpCircle } from 'lucide-react';
+import { Sparkles, ShieldCheck, Database, MessageSquareText, Lock, HelpCircle, AlertTriangle, X } from 'lucide-react';
 import { PWAInstallButton } from '@/components/PWAInstallButton';
 
 export function LandingPage() {
-  const { signInWithGoogle, signInAsGuest, loading, isSigningIn, error } = useAuth();
+  const { signInWithGoogle, signInAsGuest, loading, isSigningIn, error, clearError } = useAuth();
   const isAuthBusy = loading || isSigningIn;
 
   return (
@@ -48,20 +48,44 @@ export function LandingPage() {
         {error && (
           <div
             id="auth-error-banner"
-            className="mb-8 p-4 rounded-2xl bg-zinc-50 border border-zinc-200 text-zinc-800 text-xs text-left max-w-lg mx-auto flex items-start space-x-3 shadow-2xs"
+            role="alert"
+            aria-live="assertive"
+            className="mb-8 p-4 rounded-2xl bg-rose-50 border border-rose-200 text-rose-950 text-xs text-left max-w-lg mx-auto flex items-start space-x-3 shadow-2xs"
           >
-            <ShieldCheck className="w-4 h-4 text-zinc-600 shrink-0 mt-0.5" />
-            <div className="flex-1">
-              <p className="font-medium text-zinc-900">Authentication Notice</p>
-              <p className="text-[11px] text-zinc-600 mt-1 leading-relaxed">{error}</p>
-              <button
-                id="error-guest-fallback-btn"
-                onClick={signInAsGuest}
-                className="mt-2.5 inline-flex items-center px-3 py-1 rounded-full bg-zinc-900 text-zinc-50 text-[11px] font-medium hover:bg-zinc-800 transition-all cursor-pointer"
-              >
-                Continue in Guest Mode &rarr;
-              </button>
+            <AlertTriangle aria-hidden="true" className="w-4 h-4 text-rose-700 shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="font-semibold text-rose-950">Sign-in couldn&apos;t be completed</p>
+              <p className="text-xs text-rose-900 mt-1 leading-relaxed">{error}</p>
+              <div className="mt-3 flex flex-wrap items-center gap-2">
+                <button
+                  id="error-retry-signin-btn"
+                  type="button"
+                  onClick={signInWithGoogle}
+                  disabled={isAuthBusy}
+                  className="inline-flex items-center px-3 py-1.5 rounded-full bg-zinc-900 text-zinc-50 text-xs font-medium hover:bg-zinc-800 transition-colors cursor-pointer disabled:opacity-50"
+                >
+                  {isAuthBusy ? 'Signing in...' : 'Try Again'}
+                </button>
+                <button
+                  id="error-guest-fallback-btn"
+                  type="button"
+                  onClick={signInAsGuest}
+                  className="inline-flex items-center px-3 py-1.5 rounded-full bg-white border border-rose-300 text-rose-950 text-xs font-medium hover:bg-rose-100/70 transition-colors cursor-pointer"
+                >
+                  Continue in Guest Mode &rarr;
+                </button>
+              </div>
             </div>
+            <button
+              id="error-dismiss-btn"
+              type="button"
+              onClick={clearError}
+              aria-label="Dismiss sign-in error"
+              title="Dismiss sign-in error"
+              className="p-1 rounded-lg text-rose-700 hover:text-rose-950 hover:bg-rose-100 transition-colors cursor-pointer shrink-0"
+            >
+              <X aria-hidden="true" className="w-4 h-4" />
+            </button>
           </div>
         )}
 
@@ -117,8 +141,8 @@ export function LandingPage() {
           </button>
         </div>
 
-        <p className="mt-3 text-[11px] text-zinc-400">
-          No passwords stored. Secure authentication handled natively by Google&apos;s Firebase.
+        <p className="mt-3 text-[11px] text-text-muted">
+          No passwords stored. Secure sign-in is handled directly by Google.
         </p>
 
         {/* Feature Grid */}
@@ -127,12 +151,12 @@ export function LandingPage() {
             <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
               <ShieldCheck className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-zinc-900">
               Encrypted Cloud Storage
-            </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
+            </h2>
+            <p className="mt-1.5 text-xs text-text-muted leading-relaxed">
               Entries are encrypted in your browser with your passphrase (PBKDF2-SHA256 + AES-256-GCM) before Cloud Firestore storage.{' '}
-              <Link href="/privacy" className="underline underline-offset-2 text-zinc-700 hover:text-zinc-950 transition-colors">
+              <Link href="/privacy" className="underline underline-offset-2 text-zinc-800 hover:text-zinc-950 transition-colors">
                 Privacy Policy
               </Link>
             </p>
@@ -142,10 +166,10 @@ export function LandingPage() {
             <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
               <MessageSquareText className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-zinc-900">
               Unvarnished Clarity
-            </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
+            </h2>
+            <p className="mt-1.5 text-xs text-text-muted leading-relaxed">
               No generic nod-alongs or unearned silver linings. One sharp question at a time that asks what are you looking for.
             </p>
           </div>
@@ -154,11 +178,11 @@ export function LandingPage() {
             <div className="w-8 h-8 rounded-xl bg-zinc-100 text-zinc-800 flex items-center justify-center mb-3.5 border border-zinc-200/60">
               <Database className="w-4 h-4" />
             </div>
-            <h3 className="text-sm font-semibold text-zinc-900">
+            <h2 className="text-sm font-semibold text-zinc-900">
               All-time Recorded
-            </h3>
-            <p className="mt-1.5 text-xs text-zinc-500 leading-relaxed">
-              Continuous Firestore sync ensures your journal history is private, safely stored, and accessible anytime.
+            </h2>
+            <p className="mt-1.5 text-xs text-text-muted leading-relaxed">
+              Automatic encrypted sync keeps your journal history private, safely backed up, and ready whenever you return.
             </p>
           </div>
         </div>
@@ -222,7 +246,7 @@ export function LandingPage() {
                     What AI models power the Frankly companion?
                   </h3>
                   <p className="text-xs text-zinc-600 leading-relaxed">
-                    Frankly is powered by the Google Gemini API (including <strong>gemini-3.6-flash</strong>, <strong>gemini-3.1-flash-lite</strong>, and <strong>gemini-3.7-flash</strong> via an automated resilient fallback protocol). When you request a debrief, your reflection text is sent through Write-Frankly&apos;s server proxy (<code>/api/gemini/reflect</code>) with <strong>Automated PII Scrubbing</strong> rather than processed on your device. Your reflections are not stored or retained for model training.
+                    Frankly is powered by the Google Gemini API. When you request a debrief, your reflection is sent through Write-Frankly&apos;s server (<code>/api/gemini/reflect</code>), which automatically strips personal details before sending it to Google Gemini rather than processing it on your device. Your reflections are not stored or retained for model training.
                   </p>
                 </div>
               </div>

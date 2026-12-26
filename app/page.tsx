@@ -5,14 +5,29 @@ import React, { useState, useEffect } from 'react';
 import dynamic from 'next/dynamic';
 import { AuthProvider, useAuth } from '@/context/AuthContext';
 import { LandingPage } from '@/components/LandingPage';
-import { Dashboard } from '@/components/Dashboard';
 import { PassphraseGate } from '@/components/PassphraseGate';
 import { hasEncryptionKey } from '@/lib/journal-service';
 import { Sparkles } from 'lucide-react';
 
-const PWAProvider = dynamic(
-  () => import('@/components/PWAProvider').then((mod) => mod.PWAProvider),
-  { ssr: false }
+function SanctuaryLoadingFallback() {
+  return (
+    <div className="min-h-screen bg-[#fafafa] flex flex-col items-center justify-center space-y-3">
+      <div className="w-10 h-10 rounded-2xl bg-zinc-900 flex items-center justify-center text-white shadow-2xs animate-pulse">
+        <Sparkles className="w-4 h-4 text-zinc-100" />
+      </div>
+      <p className="text-xs font-medium text-text-muted">
+        Loading your reflection sanctuary...
+      </p>
+    </div>
+  );
+}
+
+const Dashboard = dynamic(
+  () => import('@/components/Dashboard').then((mod) => mod.Dashboard),
+  {
+    ssr: false,
+    loading: () => <SanctuaryLoadingFallback />,
+  }
 );
 
 function AppContent() {
@@ -42,16 +57,7 @@ function AppContent() {
 
   // Loading state only during initial auth hydration (never unmount Dashboard during interactive sign-in)
   if (loading && !user) {
-    return (
-      <div className="min-h-screen bg-[#fafafa] flex flex-col items-center justify-center space-y-3">
-        <div className="w-10 h-10 rounded-2xl bg-zinc-900 flex items-center justify-center text-white shadow-2xs animate-pulse">
-          <Sparkles className="w-4 h-4 text-zinc-100" />
-        </div>
-        <p className="text-xs font-medium text-zinc-500">
-          Loading your reflection sanctuary...
-        </p>
-      </div>
-    );
+    return <SanctuaryLoadingFallback />;
   }
 
   // If user is not authenticated, display the landing page with Google Sign-In
@@ -89,10 +95,8 @@ function AppContent() {
 
 export default function HomePage() {
   return (
-    <PWAProvider>
-      <AuthProvider>
-        <AppContent />
-      </AuthProvider>
-    </PWAProvider>
+    <AuthProvider>
+      <AppContent />
+    </AuthProvider>
   );
 }

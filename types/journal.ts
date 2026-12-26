@@ -7,6 +7,45 @@ export type AIPersonality =
   | 'objective-challenger'
   | 'socratic-inquirer';
 
+export interface PersonalityMeta {
+  id: AIPersonality;
+  alias?: string;
+  label: string;
+  tagline: string;
+  description: string;
+  badge: string;
+}
+
+export const PERSONALITY_OPTIONS: PersonalityMeta[] = [
+  {
+    id: 'warm_confidant',
+    alias: 'warm-confidant',
+    label: 'Warm Confidant',
+    tagline: 'Empathetic & Grounding',
+    description:
+      'Offers supportive validation while gently helping you unpack heavy emotions.',
+    badge: 'Default',
+  },
+  {
+    id: 'pragmatic_coach',
+    alias: 'objective-challenger',
+    label: 'Objective Challenger',
+    tagline: 'Direct & Razor-Sharp',
+    description:
+      'Pokes at the edges of your assumptions and cuts through rationalizations.',
+    badge: 'Direct',
+  },
+  {
+    id: 'socratic_inquirer',
+    alias: 'socratic-inquirer',
+    label: 'Socratic Inquirer',
+    tagline: 'Reflective & Probing',
+    description:
+      'Guides you through targeted questions to let you arrive at your own clarity.',
+    badge: 'Probing',
+  },
+];
+
 export function normalizePersonality(val: unknown): 'warm_confidant' | 'pragmatic_coach' | 'stoic_philosopher' | 'socratic_inquirer' {
   if (val === 'objective-challenger' || val === 'pragmatic_coach') return 'pragmatic_coach';
   if (val === 'socratic-inquirer' || val === 'socratic_inquirer') return 'socratic_inquirer';

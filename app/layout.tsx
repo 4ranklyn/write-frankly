@@ -1,4 +1,5 @@
 import type {Metadata, Viewport} from 'next';
+import { PWAProvider } from '@/components/PWAProvider';
 import './globals.css'; // Global styles
 
 export const viewport: Viewport = {
@@ -270,7 +271,7 @@ export default function RootLayout({children}: {children: React.ReactNode}) {
         />
       </head>
       <body suppressHydrationWarning className="pt-safe pb-safe pl-safe pr-safe min-h-screen">
-        {children}
+        <PWAProvider>{children}</PWAProvider>
       </body>
     </html>
   );
