@@ -450,7 +450,7 @@ describe('SyncErrorBanner visibility, cloud-gated save flow, and explicit status
       'utf8'
     );
 
-    const mainIdx = dashboardSource.indexOf('<main className="flex-1 flex flex-col overflow-hidden bg-white">');
+    const mainIdx = dashboardSource.indexOf('<main ');
     const bannerIdx = dashboardSource.indexOf('<SyncErrorBanner', mainIdx);
     const activeEntryGuardIdx = dashboardSource.indexOf('{activeEntry ? (', mainIdx);
 

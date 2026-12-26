@@ -14,6 +14,8 @@ export function normalizePersonality(val: unknown): 'warm_confidant' | 'pragmati
   return 'warm_confidant';
 }
 
+export const MAX_REFLECT_HISTORY_MESSAGES = 10;
+
 export function getPersonaLabel(id?: unknown): string {
   const norm = normalizePersonality(id);
   switch (norm) {
@@ -26,6 +28,21 @@ export function getPersonaLabel(id?: unknown): string {
     case 'warm_confidant':
     default:
       return 'Warm Confidant';
+  }
+}
+
+export function getPersonaDescription(id?: unknown): string {
+  const norm = normalizePersonality(id);
+  switch (norm) {
+    case 'pragmatic_coach':
+      return 'Rigorous, pragmatic accountability. Unpacks unexamined assumptions directly.';
+    case 'stoic_philosopher':
+      return 'Grounded, composed perspective focused on clarity and what lies within your control.';
+    case 'socratic_inquirer':
+      return 'Reflective, philosophical inquiry using targeted Socratic questions.';
+    case 'warm_confidant':
+    default:
+      return 'Empathetic, non-judgmental space for emotional clarity and unconditional support.';
   }
 }
 
