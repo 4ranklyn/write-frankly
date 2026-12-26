@@ -5,6 +5,7 @@ import { JournalEntry, ChatMessage, UserPreferences, AIPersonality, getPersonaLa
 import { Send, X, RefreshCw, Sparkles, Sliders, MapPin, BookOpen, Check } from 'lucide-react';
 import { generateUniqueId, getCurrentTimestamp, formatDateTime } from '@/lib/utils';
 import { sanitizePayload } from '@/lib/sanitizer';
+import { fetchWithAuth } from '@/lib/auth-fetch';
 import { extractDebriefMessages } from '@/lib/debrief-messages';
 import ReactMarkdown from 'react-markdown';
 import { PersonalitySettings } from '@/components/PersonalitySettings';
@@ -174,7 +175,7 @@ export function CheckInHub({
 
         const localityPayload = entry?.location || (isGlobal ? recentEntriesToUse[0]?.location : undefined);
 
-        const response = await fetch('/api/gemini/reflect', {
+        const response = await fetchWithAuth('/api/gemini/reflect', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({
@@ -322,7 +323,7 @@ export function CheckInHub({
     }, 15000);
 
     try {
-      const response = await fetch('/api/gemini/reflect', {
+      const response = await fetchWithAuth('/api/gemini/reflect', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
