@@ -93,6 +93,20 @@ vi.mock('firebase/firestore', () => ({
   deleteDoc: async (ref: { path: string }) => {
     firestoreStore.delete(ref.path);
   },
+  writeBatch: () => {
+    const ops: Array<{ path: string; data: Record<string, unknown>; merge?: boolean }> = [];
+    return {
+      set: (ref: { path: string }, data: Record<string, unknown>, opts?: { merge?: boolean }) => {
+        ops.push({ path: ref.path, data: { ...data }, merge: opts?.merge });
+      },
+      commit: async () => {
+        for (const op of ops) {
+          const existing = op.merge ? firestoreStore.get(op.path) ?? {} : {};
+          firestoreStore.set(op.path, { ...existing, ...op.data });
+        }
+      },
+    };
+  },
   onSnapshot: vi.fn(),
   query: vi.fn((ref) => ref),
   orderBy: vi.fn(),

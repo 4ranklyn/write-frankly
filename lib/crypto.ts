@@ -46,6 +46,7 @@ export function generateRandomBytes(length: number): Uint8Array {
 export const PBKDF2_ITERATIONS = 600_000;
 export const LEGACY_V1_PBKDF2_ITERATIONS = 100_000;
 export const SALT_BYTE_LENGTH = 16; // 128-bit per-user random salt
+export const DEK_BYTE_LENGTH = 32; // 256-bit random data encryption key
 export const KEY_VERIFIER_PLAINTEXT = 'write-frankly-zk-verifier-v2';
 
 export type CiphertextVersion = 'v1-aes-gcm' | 'v2-aes-gcm';
@@ -195,4 +196,111 @@ export async function decryptText(ciphertextBase64: string, ivBase64: string, ke
 
   const dec = new TextDecoder();
   return dec.decode(decryptedBuffer);
+}
+
+/**
+ * Generates a cryptographically random 256-bit raw Data Encryption Key (DEK) for v3 envelope vaults.
+ * Callers must zero out the returned Uint8Array as soon as wrapping/importing finishes.
+ */
+export function generateRawDataKey(): Uint8Array {
+  return generateRandomBytes(DEK_BYTE_LENGTH);
+}
+
+/**
+ * Imports a 256-bit raw DEK as a non-extractable AES-GCM CryptoKey for in-memory encryption/decryption.
+ */
+export async function importDataKey(rawKeyBytes: Uint8Array): Promise<CryptoKey> {
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not supported in this browser environment');
+  }
+  if (!rawKeyBytes || rawKeyBytes.byteLength !== DEK_BYTE_LENGTH) {
+    throw new Error(`Data key must be exactly ${DEK_BYTE_LENGTH} bytes`);
+  }
+
+  return window.crypto.subtle.importKey(
+    'raw',
+    rawKeyBytes as unknown as BufferSource,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt', 'decrypt']
+  );
+}
+
+/**
+ * Wraps raw 256-bit DEK bytes under a PBKDF2-derived AES-256-GCM Key Encryption Key (KEK).
+ * Returns an authenticated AES-GCM EncryptedPayload suitable for storing in Firestore metadata.
+ */
+export async function wrapDataKey(
+  rawKeyBytes: Uint8Array,
+  wrappingKey: CryptoKey
+): Promise<EncryptedPayload> {
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not supported in this browser environment');
+  }
+  if (!rawKeyBytes || rawKeyBytes.byteLength !== DEK_BYTE_LENGTH) {
+    throw new Error(`Data key must be exactly ${DEK_BYTE_LENGTH} bytes`);
+  }
+
+  const iv = generateRandomBytes(12);
+  const ciphertextBuffer = await window.crypto.subtle.encrypt(
+    {
+      name: 'AES-GCM',
+      iv: iv as unknown as BufferSource,
+    },
+    wrappingKey,
+    rawKeyBytes as unknown as BufferSource
+  );
+
+  return {
+    ciphertext: bufferToBase64(ciphertextBuffer),
+    iv: bufferToBase64(iv),
+    version: 'v2-aes-gcm',
+  };
+}
+
+/**
+ * Unwraps raw 256-bit DEK bytes from an authenticated EncryptedPayload using the KEK.
+ * Callers must zero out the returned Uint8Array in a finally block after re-wrapping/importing.
+ */
+export async function unwrapDataKeyRaw(
+  wrapped: EncryptedPayload,
+  wrappingKey: CryptoKey
+): Promise<Uint8Array> {
+  if (!isWebCryptoSupported()) {
+    throw new Error('Web Crypto API is not supported in this browser environment');
+  }
+  const ciphertext = base64ToUint8Array(wrapped.ciphertext);
+  const iv = base64ToUint8Array(wrapped.iv);
+
+  const decryptedBuffer = await window.crypto.subtle.decrypt(
+    {
+      name: 'AES-GCM',
+      iv: iv as unknown as BufferSource,
+    },
+    wrappingKey,
+    ciphertext as unknown as BufferSource
+  );
+
+  const rawBytes = new Uint8Array(decryptedBuffer);
+  if (rawBytes.byteLength !== DEK_BYTE_LENGTH) {
+    rawBytes.fill(0);
+    throw new Error('Unwrapped data key has invalid byte length');
+  }
+  return rawBytes;
+}
+
+/**
+ * Unwraps a wrapped DEK and immediately imports it as a non-extractable AES-256-GCM CryptoKey,
+ * zeroing out the temporary raw key bytes before returning.
+ */
+export async function unwrapDataKey(
+  wrapped: EncryptedPayload,
+  wrappingKey: CryptoKey
+): Promise<CryptoKey> {
+  const rawBytes = await unwrapDataKeyRaw(wrapped, wrappingKey);
+  try {
+    return await importDataKey(rawBytes);
+  } finally {
+    rawBytes.fill(0);
+  }
 }
